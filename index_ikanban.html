@@ -960,6 +960,16 @@
         cal.appendChild(div);
       }
     }
+    function obterDataFiltro() {
+      if (!dataModalAberta || typeof dataModalAberta !== 'string') return new Date();
+      const pts = dataModalAberta.split('/');
+      if (pts.length !== 3) return new Date();
+      const dia = parseInt(pts[0], 10);
+      const mesUmA12 = parseInt(pts[1], 10);
+      const ano = parseInt(pts[2], 10);
+      if (Number.isNaN(dia) || Number.isNaN(mesUmA12) || Number.isNaN(ano)) return new Date();
+      return new Date(ano, mesUmA12 - 1, dia);
+    }
     function abrirKanban(dia, mes, ano) {
       dataModalAberta = String(dia).padStart(2,'0') + '/' + String(mes+1).padStart(2,'0') + '/' + ano;
       document.getElementById('kanban-data-titulo').textContent = 'Tarefas de ' + dataModalAberta;
@@ -1135,22 +1145,35 @@
     }
     async function salvarNovaTarefa(event) {
       event.preventDefault();
-      if (!checarAdmin() && !checarGestor()) { toast.show("Sem permissão."); return; }
-      const nova = { 
-        area: document.getElementById('f-area').value, atividade: document.getElementById('f-atividade').value, 
-        tarefa: document.getElementById('f-tarefa').value, hora: document.getElementById('f-hora').value, 
-        responsavel: document.getElementById('f-resp').value, executor: document.getElementById('f-executor').value,
-        observacao: document.getElementById('f-obs').value, data: document.getElementById('f-data').value 
-      };
-      loader.show();
+      const btnSalvar = event.target.querySelector('button[type="submit"]');
+      const txtOriginal = btnSalvar ? btnSalvar.innerHTML : '';
+      if (btnSalvar) {
+        btnSalvar.disabled = true;
+        btnSalvar.innerHTML = '⏳ Criando...';
+      }
       try {
-        const res = await api('NOVA_TAREFA', { novaTarefa: nova });
-        if(res.sucesso) {
-          nova.id = res.id; nova.status = "Não Iniciada"; tarefasGlobais.push(nova);
-          document.getElementById('form-tarefa').reset(); document.getElementById('f-data').value = dataModalAberta; 
-          atualizarTelasGlobais(); renderizarKanban();
-        } else { toast.show("Erro: " + res.erro); }
-      } catch(e) { toast.show("Erro de ligação."); } finally { loader.hide(); }
+        if (!checarAdmin() && !checarGestor()) { toast.show("Sem permissão."); return; }
+        const nova = { 
+          area: document.getElementById('f-area').value, atividade: document.getElementById('f-atividade').value, 
+          tarefa: document.getElementById('f-tarefa').value, hora: document.getElementById('f-hora').value, 
+          responsavel: document.getElementById('f-resp').value, executor: document.getElementById('f-executor').value,
+          observacao: document.getElementById('f-obs').value, data: document.getElementById('f-data').value 
+        };
+        loader.show();
+        try {
+          const res = await api('NOVA_TAREFA', { novaTarefa: nova });
+          if(res.sucesso) {
+            nova.id = res.id; nova.status = "Não Iniciada"; tarefasGlobais.push(nova);
+            document.getElementById('form-tarefa').reset(); document.getElementById('f-data').value = dataModalAberta; 
+            atualizarTelasGlobais(); renderizarKanban();
+          } else { toast.show("Erro: " + res.erro); }
+        } catch(e) { toast.show("Erro de ligação."); } finally { loader.hide(); }
+      } finally {
+        if (btnSalvar) {
+          btnSalvar.disabled = false;
+          btnSalvar.innerHTML = txtOriginal;
+        }
+      }
     }
     function aplicarSomenteLeituraFormEdicaoTarefa(somenteLeitura) {
       const form = document.getElementById('form-edicao-tarefa');
@@ -1287,7 +1310,12 @@
       loader.show();
       try {
         const res = await api('EXCLUIR_TAREFA', { idTarefa: idTarefa });
-        if(res.sucesso) { tarefasGlobais = tarefasGlobais.filter(x => x.id !== idTarefa); atualizarTelasGlobais(); } 
+        if(res.sucesso) {
+          toast.show("Tarefa excluída.");
+          await carregarDados();
+          const d = obterDataFiltro();
+          abrirKanban(d.getDate(), d.getMonth(), d.getFullYear());
+        } 
         else { toast.show("Erro: " + res.erro); }
       } catch(e) { toast.show("Erro de ligação."); } finally { loader.hide(); }
     }
@@ -1331,7 +1359,23 @@
         }
 
         elResp.innerHTML = membrosPermitidos.map(e => `<option value="${e.nome}">${e.nome}</option>`).join('');
-        elExec.innerHTML = membrosPermitidos.map(e => `<option value="${e.nome}">${e.nome}</option>`).join('');
+
+        let executoresValidos = equipeGlobal.filter(e => e.status === 'Ativo');
+        if (!checarAdmin()) {
+          const memC = resolverMembroLogado();
+          const nomeRef = memC ? String(memC.nome || '').trim() : '';
+          const uTok = String(usuarioLogado || '').trim();
+          executoresValidos = executoresValidos.filter(m => {
+            const p = String(m.papel || '').trim().toUpperCase();
+            if (p === 'ADMIN' || p === 'GESTOR') return true;
+            const n = String(m.nome || '').trim();
+            if (n === nomeRef || n === uTok) return true;
+            const sup = String(m.superior || '').trim();
+            if (sup === nomeRef || sup === uTok) return true;
+            return false;
+          });
+        }
+        elExec.innerHTML = executoresValidos.map(e => `<option value="${e.nome}">${e.nome} (${e.papel})</option>`).join('');
 
         if (papel === 'LÍDER') elArea.disabled = true;
         if (papel === 'OPERADOR') { elArea.disabled = true; elResp.disabled = true; elExec.disabled = true; }
