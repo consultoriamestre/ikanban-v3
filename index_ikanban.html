@@ -332,6 +332,7 @@
             <select id="filtro-responsavel" class="input-mestre !w-40 !mt-0" onchange="alterarFiltroData()">
               <option value="TODOS">👤 Responsáveis</option>
             </select>
+            <select id="filtro-executor" class="input-mestre !w-40 !mt-0" onchange="alterarFiltroData()"><option value="TODOS">🛠️ Executores</option></select>
             <select id="mes-select" class="input-mestre !w-32 !mt-0" onchange="alterarFiltroData()"></select>
             <select id="ano-select" class="input-mestre !w-24 !mt-0" onchange="alterarFiltroData()"></select>
             <button class="btn-primario !w-auto !py-2 !px-4" onclick="carregarDados()">🔄 Atualizar</button>
@@ -446,7 +447,7 @@
     <div class="modal-box-gestao" style="max-width: 550px;">
       <button class="btn-fechar" style="position:absolute; top: 15px; right: 15px;" onclick="fecharModalEditar()">×</button>
       <h2 style="margin-bottom: 20px; font-family: Montserrat;">Editar Tarefa</h2>
-      <form id="form-editar" onsubmit="salvarEdicaoTarefa(event)">
+      <form id="form-edicao-tarefa" onsubmit="salvarEdicaoTarefa(event)">
         <input type="hidden" id="e-id">
         <div class="form-equipe">
           <div><label>Data</label><input type="text" id="e-data" required></div>
@@ -466,7 +467,7 @@
           </div>
           <div class="full-width"><label>Observação</label><input type="text" id="e-obs"></div>
         </div>
-        <button type="submit" class="btn-acao" style="width: 100%; padding: 12px; font-size:1rem; margin-top: 15px;">Salvar Alterações</button>
+        <button type="submit" id="e-btn-salvar" class="btn-acao" style="width: 100%; padding: 12px; font-size:1rem; margin-top: 15px;">Salvar Alterações</button>
       </form>
     </div>
   </div>
@@ -481,6 +482,7 @@
               <form id="form-nova-equipe" onsubmit="salvarMembroEquipe(event)">
                 <input type="hidden" id="m-acao" value="novo">
                 <input type="hidden" id="m-nome-original" value="">
+                <div id="box-aviso-hub" class="p-3 bg-gray-100 text-xs text-gray-600 rounded mb-3" style="display:none;">🔒 Credenciais (Login/Senha) gerenciadas pelo HUB Central.</div>
                 <div class="form-equipe">
                   <div><label>Nome Completo</label><input type="text" id="m-nome" required></div>
                   <div><label>Papel</label><select id="m-papel" required onchange="ajustarCamposEquipe()"></select></div>
@@ -496,6 +498,7 @@
                       <option value="Inativo">Inativo</option>
                     </select>
                   </div>
+                  <div class="mb-3"><label>Superior Direto (Responsável)</label><select id="m-superior" class="input-mestre"><option value="">Nenhum</option></select></div>
                   <div id="box-credenciais-admin" style="display:none;">
                     <div><label>Usuário (Login)</label><input type="text" id="m-login"></div>
                     <div class="mt-2"><label>Senha</label><input type="password" id="m-senha" class="input-mestre"></div>
@@ -515,7 +518,10 @@
               </form>
           </div>
           <div class="gestao-lista" style="max-height: 500px;">
-              <h3 style="font-size:1rem; margin-bottom:10px;">Membros Cadastrados</h3>
+              <div class="flex justify-between items-center mb-4">
+                <h3 style="font-size:1rem; margin-bottom:10px;">Membros Cadastrados</h3>
+                <span id="contador-licencas" class="text-xs font-bold px-2 py-1 bg-gray-200 text-gray-700 rounded">Licenças: 0/10</span>
+              </div>
               <div id="lista-equipe-ui"></div>
           </div>
       </div>
@@ -559,6 +565,7 @@
     let equipeGlobal = [];
     let areasConfigGlobal = []; 
     let ativConfigGlobal = []; 
+    let limiteEquipeGlobal = 10;
     let dataModalAberta = null;
     let usuarioLogado = '';
     let perfilLogado = '';
@@ -681,18 +688,125 @@
     function montarFiltrosDinamicos() {
       const elArea = document.getElementById('filtro-area');
       const elResp = document.getElementById('filtro-responsavel');
-      const valAreaAtual = elArea.value; const valRespAtual = elResp.value;
-      const areas = new Set(); const resps = new Set();
-      tarefasGlobais.forEach(t => { 
-          if(t.area) areas.add(t.area.trim()); 
-          if(t.responsavel) resps.add(t.responsavel.trim()); 
+      const elExec = document.getElementById('filtro-executor');
+      if (!elExec) return;
+
+      const normalizarLista = (txt) => String(txt || '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      const papel = String(perfilLogado || '').trim().toUpperCase();
+      const areasDoUsuario = normalizarLista(usuarioAreas);
+
+      const valAreaAtual = elArea.value;
+      const valRespAtual = elResp.value;
+      const valExecAtual = elExec.value;
+
+      const equipeAtivaNaoAdmin = equipeGlobal.filter(e => e.status === 'Ativo' && String(e.papel || '').trim().toUpperCase() !== 'ADMIN');
+
+      const tarefaNaListaDeAreas = (t, areasPermitidas) => {
+        const ta = String(t.area || '').trim().toLowerCase();
+        return areasPermitidas.some(a => String(a).trim().toLowerCase() === ta);
+      };
+
+      if (papel === 'OPERADOR') {
+        elArea.innerHTML = '<option value="TODOS">Minhas Áreas</option>';
+        elArea.disabled = true;
+        elResp.innerHTML = '<option value="TODOS">Qualquer Responsável</option>';
+        elResp.disabled = true;
+        const memOp = resolverMembroLogado();
+        const valorExecFiltro = (memOp && memOp.nome) ? String(memOp.nome).trim() : String(usuarioLogado || '').trim();
+        const rotuloExecFiltro = String(usuarioLogado || '').trim();
+        elExec.innerHTML = `<option value="${valorExecFiltro}">${rotuloExecFiltro}</option>`;
+        elExec.value = valorExecFiltro;
+        elExec.disabled = true;
+        return;
+      }
+
+      if (papel === 'ADMIN' || papel === 'GESTOR') {
+        elArea.innerHTML = '<option value="TODAS">📊 Todas as Áreas</option>' + areasConfigGlobal.map(a => `<option value="${a}">${a}</option>`).join('');
+        const resps = new Set();
+        const execs = new Set();
+        tarefasGlobais.forEach(t => {
+          if (t.responsavel) resps.add(String(t.responsavel).trim());
+          if (t.executor) execs.add(String(t.executor).trim());
+        });
+        equipeAtivaNaoAdmin.forEach(e => {
+          resps.add(String(e.nome).trim());
+          execs.add(String(e.nome).trim());
+        });
+        elResp.innerHTML = '<option value="TODOS">👤 Responsáveis</option>' + Array.from(resps).sort().map(r => `<option value="${r}">${r}</option>`).join('');
+        elExec.innerHTML = '<option value="TODOS">🛠️ Executores</option>' + Array.from(execs).sort().map(r => `<option value="${r}">${r}</option>`).join('');
+        elArea.disabled = false;
+        elResp.disabled = false;
+        elExec.disabled = false;
+        if (Array.from(elArea.options).some(o => o.value === valAreaAtual)) elArea.value = valAreaAtual;
+        if (Array.from(elResp.options).some(o => o.value === valRespAtual)) elResp.value = valRespAtual;
+        if (Array.from(elExec.options).some(o => o.value === valExecAtual)) elExec.value = valExecAtual;
+        return;
+      }
+
+      let areasPermitidas = areasConfigGlobal.slice();
+      if (papel === 'LÍDER') {
+        const areaUnica = areasDoUsuario.find(a => a.toLowerCase() !== 'todas') || areasDoUsuario[0] || '';
+        areasPermitidas = areaUnica ? [areaUnica] : [];
+      }
+
+      const membrosNaJurisdicao = equipeAtivaNaoAdmin.filter(e => {
+        if (papel === 'LÍDER') {
+          const p = String(e.papel || '').trim().toUpperCase();
+          if (p !== 'OPERADOR' && p !== 'LÍDER') return false;
+        }
+        return normalizarLista(e.areas).some(a => areasPermitidas.map(x => String(x).toLowerCase()).includes(String(a).toLowerCase()));
       });
-      elArea.innerHTML = '<option value="TODAS">📊 Todas as Áreas</option>';
-      Array.from(areas).sort().forEach(a => elArea.innerHTML += `<option value="${a}">${a}</option>`);
-      elResp.innerHTML = '<option value="TODOS">👤 Responsáveis</option>';
-      Array.from(resps).sort().forEach(r => elResp.innerHTML += `<option value="${r}">${r}</option>`);
-      if(Array.from(areas).includes(valAreaAtual)) elArea.value = valAreaAtual;
-      if(Array.from(resps).includes(valRespAtual)) elResp.value = valRespAtual;
+
+      const respsSet = new Set(membrosNaJurisdicao.map(e => String(e.nome).trim()));
+      const execsSet = new Set(membrosNaJurisdicao.map(e => String(e.nome).trim()));
+      tarefasGlobais.forEach(t => {
+        if (!tarefaNaListaDeAreas(t, areasPermitidas)) return;
+        if (t.responsavel) respsSet.add(String(t.responsavel).trim());
+        if (t.executor) execsSet.add(String(t.executor).trim());
+      });
+
+      elArea.innerHTML = areasPermitidas.map(a => `<option value="${a}">${a}</option>`).join('');
+      elResp.innerHTML = '<option value="TODOS">👤 Responsáveis</option>' + Array.from(respsSet).sort().map(r => `<option value="${r}">${r}</option>`).join('');
+      elExec.innerHTML = '<option value="TODOS">🛠️ Executores</option>' + Array.from(execsSet).sort().map(r => `<option value="${r}">${r}</option>`).join('');
+
+      elArea.disabled = papel === 'LÍDER';
+      elResp.disabled = false;
+      elExec.disabled = false;
+
+      if (areasPermitidas.length && !Array.from(elArea.options).some(o => o.value === elArea.value)) elArea.value = areasPermitidas[0];
+      if (Array.from(elArea.options).some(o => o.value === valAreaAtual)) elArea.value = valAreaAtual;
+      if (Array.from(elResp.options).some(o => o.value === valRespAtual)) elResp.value = valRespAtual;
+      if (Array.from(elExec.options).some(o => o.value === valExecAtual)) elExec.value = valExecAtual;
+    }
+
+    function resolverMembroLogado() {
+      const u = String(usuarioLogado || '').trim();
+      return equipeGlobal.find(e => String(e.nome || '').trim() === u)
+        || equipeGlobal.find(e => String(e.login || '').trim().toUpperCase() === u.toUpperCase());
+    }
+
+    function obterTarefasJurisdicao() {
+      const logadoInfo = resolverMembroLogado() || { areas: '' };
+      const minhasAreas = String(logadoInfo.areas || '').split(',').map(a => a.trim()).filter(Boolean);
+      const perfil = String(perfilLogado || '').trim().toUpperCase();
+      const areasLower = minhasAreas.map(a => a.toLowerCase());
+      const nomeCanonico = String(logadoInfo.nome || usuarioLogado || '').trim();
+      const sessaoId = String(usuarioLogado || '').trim();
+      return tarefasGlobais.filter(t => {
+        if (perfil === 'ADMIN' || perfil === 'GESTOR') return true;
+        if (perfil === 'LÍDER') {
+          if (areasLower.includes('todas')) return true;
+          const ta = String(t.area || '').trim().toLowerCase();
+          return minhasAreas.some(a => String(a).trim().toLowerCase() === ta);
+        }
+        const ex = String(t.executor || '').trim();
+        const rp = String(t.responsavel || '').trim();
+        return ex === nomeCanonico || rp === nomeCanonico || ex === sessaoId || rp === sessaoId;
+      });
     }
     async function carregarDados() {
       loader.show();
@@ -700,6 +814,7 @@
       if(res.sucesso) {
         tarefasGlobais = res.tarefas; equipeGlobal = res.equipe || []; 
         areasConfigGlobal = res.areasConfig || []; ativConfigGlobal = res.ativConfig || [];
+        limiteEquipeGlobal = res.limiteUsuarios || 10;
         montarFiltrosDinamicos(); atualizarTelasGlobais();
       } else { toast.show("Erro: " + res.erro); }
       loader.hide();
@@ -720,13 +835,16 @@
       const ano = Number(document.getElementById('ano-select').value);
       const fArea = document.getElementById('filtro-area').value;
       const fResp = document.getElementById('filtro-responsavel').value;
+      const fExec = document.getElementById('filtro-executor') ? document.getElementById('filtro-executor').value : 'TODOS';
 
-      const tarefasMes = tarefasGlobais.filter(t => {
+      const tarefasJurisdicao = obterTarefasJurisdicao();
+      const tarefasMes = tarefasJurisdicao.filter(t => {
         const pts = t.data.split('/');
         const matchData = Number(pts[1]) === (mes + 1) && Number(pts[2]) === ano;
-        const matchArea = fArea === 'TODAS' || t.area === fArea;
-        const matchResp = fResp === 'TODOS' || t.responsavel === fResp;
-        return matchData && matchArea && matchResp;
+        const matchArea = fArea === 'TODAS' || fArea === 'TODOS' || String(t.area || '').trim() === fArea;
+        const matchResp = fResp === 'TODOS' || String(t.responsavel || '').trim() === fResp;
+        const matchExec = fExec === 'TODOS' || String(t.executor || '').trim() === fExec;
+        return matchData && matchArea && matchResp && matchExec;
       });
 
       const kpiGeral = calcularKpi(tarefasMes);
@@ -736,13 +854,24 @@
 
       const agruparEGerarHtml = (campo) => {
         const grupos = {};
+        const getPapelPorNome = (nome) => {
+          const alvo = equipeGlobal.find(p => String(p.nome || '').trim().toLowerCase() === String(nome || '').trim().toLowerCase());
+          return alvo ? String(alvo.papel || '').trim().toUpperCase() : '';
+        };
+        const deveExcluirNoAnalitico = (nome) => {
+          if (campo !== 'responsavel' && campo !== 'executor') return false;
+          const papel = getPapelPorNome(nome);
+          return papel === 'ADMIN';
+        };
         tarefasMes.forEach(t => {
           const valor = t[campo] || 'N/A';
+          if (deveExcluirNoAnalitico(valor)) return;
           if (!grupos[valor]) grupos[valor] = [];
           grupos[valor].push(t);
         });
 
         return Object.keys(grupos)
+        .filter(nome => !deveExcluirNoAnalitico(nome))
         .sort()
         .map(nome => {
           const tarefasGrupo = grupos[nome];
@@ -771,11 +900,14 @@
       const dataStr = String(dia).padStart(2,'0') + '/' + String(mes+1).padStart(2,'0') + '/' + ano;
       const fArea = document.getElementById('filtro-area').value;
       const fResp = document.getElementById('filtro-responsavel').value;
-      return tarefasGlobais.filter(t => {
+      const fExec = document.getElementById('filtro-executor') ? document.getElementById('filtro-executor').value : 'TODOS';
+      const tarefasJurisdicao = obterTarefasJurisdicao();
+      return tarefasJurisdicao.filter(t => {
         const matchData = t.data === dataStr;
-        const matchArea = fArea === 'TODAS' || t.area === fArea;
-        const matchResp = fResp === 'TODOS' || t.responsavel === fResp;
-        return matchData && matchArea && matchResp;
+        const matchArea = fArea === 'TODAS' || fArea === 'TODOS' || String(t.area || '').trim() === fArea;
+        const matchResp = fResp === 'TODOS' || String(t.responsavel || '').trim() === fResp;
+        const matchExec = fExec === 'TODOS' || String(t.executor || '').trim() === fExec;
+        return matchData && matchArea && matchResp && matchExec;
       });
     }
     function calcularKpi(tarefas) {
@@ -836,7 +968,7 @@
       const elRespNova = document.getElementById('f-resp');
       if (checarAdmin()) {
         document.getElementById('form-tarefa').style.display = 'grid';
-        document.getElementById('aviso-permissao').textContent = "Pode criar, arrastar cartões, mudar no menu, ou clicar em ✏️ para editar.";
+        document.getElementById('aviso-permissao').textContent = "Visão Gerencial Ativa. Como ADMIN, você configura o sistema, audita o quadro e gere a equipe, mas não possui atribuições operacionais.";
         elRespNova.disabled = false;
       } else if (checarGestor()) {
         let val = usuarioLogado.trim();
@@ -879,15 +1011,26 @@
         let st = t.status.trim(); 
         if(!colunas[st]) st = "Não Iniciada"; 
         contagem[st]++;
+        const perfilKanban = String(perfilLogado || '').trim().toUpperCase();
+        const isGestorPuro = perfilKanban === 'GESTOR';
+        const pertenceAMinhaArea = areaPertenceAoUsuario(String(t.area || '').trim(), usuarioAreas);
+        const gestorSemPosse = isGestorPuro && !pertenceAMinhaArea;
+
         const isDono = t.responsavel.trim() === usuarioLogado.trim();
         const isExec = t.executor && t.executor.trim() === usuarioLogado.trim();
         const isAdmin = checarAdmin(); 
         const isGestor = checarGestor();
         const isMesmaArea = isGestor && areaPertenceAoUsuario(t.area, usuarioAreas);
-        const executorApenas = !!isExec && !isDono && !isAdmin && !isMesmaArea;
-        const podeMudarStatus = isAdmin || isMesmaArea || isDono || isExec;
-        const podeEditarDetalhes = isAdmin || isMesmaArea;
-        const podeExcluir = isAdmin || isMesmaArea; 
+        let executorApenas = !!isExec && !isDono && !isAdmin && !isMesmaArea;
+        let podeMudarStatus = isAdmin || isMesmaArea || isDono || isExec;
+        let podeEditarDetalhes = isAdmin || isMesmaArea;
+        let podeExcluir = isAdmin || isMesmaArea;
+        if (gestorSemPosse) {
+          executorApenas = false;
+          podeMudarStatus = false;
+          podeEditarDetalhes = false;
+          podeExcluir = false;
+        }
         const ordemStatus = ["Não Iniciada","Em Andamento","Em Aprovação","Realizada no Prazo","Realizada Atrasada","Não Realizada"];
         const podeMudarStatusExecutorApenas = st === "Não Iniciada" || st === "Em Andamento";
         const optionsBaseExecutor = ["Não Iniciada","Em Andamento"];
@@ -909,15 +1052,15 @@
         const userComum = !isGestor && !isAdmin;
         const foraDoWorkflowUser = st !== "Não Iniciada" && st !== "Em Andamento";
         const blindarSelectUser = userComum && foraDoWorkflowUser;
-        const selectBloqueado = blindarSelectUser || (executorApenas ? !podeMudarStatusExecutorApenas : !podeMudarStatus);
+        const selectBloqueado = gestorSemPosse || blindarSelectUser || (executorApenas ? !podeMudarStatusExecutorApenas : !podeMudarStatus);
         const selectHtml = `<select class="k-status-select" ${selectBloqueado ? 'disabled' : `onchange="atualizarStatusNaApi('${t.id}', this.value)"`}>${options}</select>`;
         let workflowHtml = '';
-        if (st === 'Em Andamento' && isExec) {
+        if (st === 'Em Andamento' && isExec && !gestorSemPosse) {
           workflowHtml = `<div class="k-workflow-actions">
             <button class="btn-outline !text-green-600 !border-green-600 !text-[9px] !px-2 !py-1" onclick="event.stopPropagation(); atualizarStatusNaApi('${t.id}', 'Em Aprovação')">✅ Concluir</button>
           </div>`;
         }
-        const podeAprovar = isAdmin || isMesmaArea || isDono;
+        const podeAprovar = !gestorSemPosse && (isAdmin || isMesmaArea || isDono);
         if (st === 'Em Aprovação' && podeAprovar) {
           workflowHtml = `<div class="k-workflow-actions">
             <button class="btn-outline !text-green-600 !border-green-600 !text-[9px] !px-2 !py-1" onclick="event.stopPropagation(); atualizarStatusNaApi('${t.id}', 'Realizada no Prazo')">👍 Aprovar</button>
@@ -925,7 +1068,7 @@
           </div>`;
         }
         const card = document.createElement('div');
-        const podeArrastar = podeMudarStatus && !executorApenas;
+        const podeArrastar = !gestorSemPosse && podeMudarStatus && !executorApenas;
         card.className = podeArrastar ? 'k-card' : 'k-card travado';
         card.draggable = podeArrastar;
         if(podeArrastar) card.ondragstart = (e) => { e.dataTransfer.setData('idTarefa', t.id); card.style.opacity = '0.4'; };
@@ -1006,15 +1149,52 @@
         } else { toast.show("Erro: " + res.erro); }
       } catch(e) { toast.show("Erro de ligação."); } finally { loader.hide(); }
     }
+    function aplicarSomenteLeituraFormEdicaoTarefa(somenteLeitura) {
+      const form = document.getElementById('form-edicao-tarefa');
+      if (!form) return;
+      form.querySelectorAll('input, select, textarea').forEach(el => {
+        if (el.type === 'hidden') return;
+        if (somenteLeitura) {
+          if (el.tagName === 'SELECT' || (el.tagName === 'INPUT' && (el.type === 'time' || el.type === 'date' || el.type === 'datetime-local' || el.type === 'month' || el.type === 'week'))) {
+            el.disabled = true;
+            el.readOnly = false;
+          } else {
+            el.readOnly = true;
+            el.disabled = false;
+          }
+        } else {
+          el.disabled = false;
+          el.readOnly = false;
+        }
+      });
+    }
     function abrirEditarModal(ev, idTarefa) {
       ev.stopPropagation(); const t = tarefasGlobais.find(x => x.id === idTarefa); if(!t) return;
-      if (!checarAdmin() && !(checarGestor() && areaPertenceAoUsuario(t.area, usuarioAreas))) {
+      const perfilEd = String(perfilLogado || '').trim().toUpperCase();
+      if (!checarAdmin() && perfilEd !== 'GESTOR' && perfilEd !== 'LÍDER') {
         toast.show("Sem permissão."); return;
       }
+      aplicarSomenteLeituraFormEdicaoTarefa(false);
       preencherSelectsFormularioTarefa('e-area', 'e-resp', 'e-executor');
+      const elAreaE = document.getElementById('e-area');
+      const areaT = String(t.area || '').trim();
+      if (areaT && !Array.from(elAreaE.options).some(o => o.value === areaT)) {
+        elAreaE.insertAdjacentHTML('beforeend', `<option value="${areaT.replace(/"/g, '&quot;')}">${areaT.replace(/</g, '')}</option>`);
+      }
       document.getElementById('e-id').value = t.id; document.getElementById('e-data').value = t.data; 
-      document.getElementById('e-area').value = t.area;
+      document.getElementById('e-area').value = areaT;
       atualizarAtividadesEExecutores('e-area', 'e-atividade', 'e-executor');
+      const garantirOpcaoEmSelect = (id, valor) => {
+        const v = String(valor || '').trim();
+        if (!v) return;
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (!Array.from(el.options).some(o => o.value === v)) {
+          el.insertAdjacentHTML('beforeend', `<option value="${v.replace(/"/g, '&quot;')}">${v.replace(/</g, '')}</option>`);
+        }
+      };
+      garantirOpcaoEmSelect('e-resp', t.responsavel);
+      garantirOpcaoEmSelect('e-executor', t.executor);
       document.getElementById('e-atividade').value = t.atividade; document.getElementById('e-tarefa').value = t.tarefa; 
       document.getElementById('e-hora').value = t.hora; document.getElementById('e-resp').value = t.responsavel; 
       document.getElementById('e-executor').value = t.executor || ''; document.getElementById('e-obs').value = t.observacao;
@@ -1023,18 +1203,40 @@
       const isGestor = checarGestor();
       const elResp = document.getElementById('e-resp');
       const elArea = document.getElementById('e-area');
-      
+      const salvarBtn = document.getElementById('e-btn-salvar');
+      const tarefaNaMinhaArea = areaPertenceAoUsuario(String(t.area || '').trim(), usuarioAreas);
+      if (salvarBtn) salvarBtn.disabled = false;
+
       if (isAdmin) { 
           elResp.disabled = false; elArea.disabled = false; 
       } else if (isGestor) { 
           elResp.disabled = true; elArea.disabled = false; 
       }
+      if (perfilEd === 'LÍDER') elArea.disabled = true;
+
+      if (salvarBtn) {
+        salvarBtn.disabled = !isAdmin && (perfilEd === 'GESTOR' || perfilEd === 'LÍDER') && !tarefaNaMinhaArea;
+      }
+
+      if (salvarBtn && salvarBtn.disabled) {
+        aplicarSomenteLeituraFormEdicaoTarefa(true);
+      }
 
       document.getElementById('modal-editar').classList.add('ativo');
     }
-    function fecharModalEditar() { document.getElementById('modal-editar').classList.remove('ativo'); }
+    function fecharModalEditar() {
+      aplicarSomenteLeituraFormEdicaoTarefa(false);
+      const salvarBtn = document.getElementById('e-btn-salvar');
+      if (salvarBtn) salvarBtn.disabled = false;
+      document.getElementById('modal-editar').classList.remove('ativo');
+    }
     async function salvarEdicaoTarefa(event) {
       event.preventDefault();
+      const salvarBtn = document.getElementById('e-btn-salvar');
+      if (salvarBtn && salvarBtn.disabled) {
+        toast.show("Salvar indisponível: tarefa fora das áreas atribuídas a você.");
+        return;
+      }
       const editada = { 
         id: document.getElementById('e-id').value, data: document.getElementById('e-data').value, 
         area: document.getElementById('e-area').value, atividade: document.getElementById('e-atividade').value, 
@@ -1065,16 +1267,47 @@
         const elArea = document.getElementById(idArea);
         const elResp = document.getElementById(idResp);
         const elExec = document.getElementById(idExec);
-        let areasPermitidas = areasConfigGlobal;
-        if (checarGestor() && !checarAdmin()) {
-            const arrayU = usuarioAreas.split(',').map(s => s.trim().toLowerCase());
-            if (!arrayU.includes('todas')) {
-                areasPermitidas = areasConfigGlobal.filter(a => arrayU.includes(a.toLowerCase()));
+        const normalizarLista = (txt) => String(txt || '').split(',').map(s => s.trim()).filter(Boolean);
+        const papel = String(perfilLogado || '').trim().toUpperCase();
+        const areasU = normalizarLista(usuarioAreas).map(a => a.toLowerCase());
+
+        let areasPermitidas = areasConfigGlobal.slice();
+        if (papel === 'GESTOR' || papel === 'LÍDER' || papel === 'OPERADOR') {
+            if (!areasU.includes('todas')) {
+                areasPermitidas = areasConfigGlobal.filter(a => areasU.includes(String(a).toLowerCase()));
             }
         }
+
+        const equipeAtivaNaoAdmin = equipeGlobal.filter(e => e.status === 'Ativo' && String(e.papel || '').trim().toUpperCase() !== 'ADMIN');
+
+        const membrosPermitidosPorArea = (areasPermitidasLocal) => {
+            const areasLower = areasPermitidasLocal.map(a => String(a).toLowerCase());
+            return equipeAtivaNaoAdmin.filter(e => normalizarLista(e.areas).some(a => areasLower.includes(String(a).toLowerCase())));
+        };
+
         elArea.innerHTML = areasPermitidas.map(a => `<option value="${a}">${a}</option>`).join('');
-        elResp.innerHTML = equipeGlobal.filter(e => e.status === 'Ativo').map(e => `<option value="${e.nome}">${e.nome}</option>`).join('');
-        elExec.innerHTML = equipeGlobal.filter(e => e.status === 'Ativo').map(e => `<option value="${e.nome}">${e.nome}</option>`).join('');
+
+        let membrosPermitidos = equipeAtivaNaoAdmin;
+        if (papel === 'GESTOR' || papel === 'LÍDER') {
+            membrosPermitidos = membrosPermitidosPorArea(areasPermitidas);
+            if (papel === 'LÍDER') {
+                const areaUnica = areasPermitidas[0] || '';
+                membrosPermitidos = membrosPermitidos.filter(e => {
+                    const p = String(e.papel || '').trim().toUpperCase();
+                    if (p !== 'OPERADOR' && p !== 'LÍDER') return false;
+                    return normalizarLista(e.areas).some(a => String(a).toLowerCase() === String(areaUnica).toLowerCase());
+                });
+            }
+        } else if (papel === 'OPERADOR') {
+            membrosPermitidos = equipeAtivaNaoAdmin.filter(e => String(e.nome || '').trim().toLowerCase() === String(usuarioLogado || '').trim().toLowerCase());
+        }
+
+        elResp.innerHTML = membrosPermitidos.map(e => `<option value="${e.nome}">${e.nome}</option>`).join('');
+        elExec.innerHTML = membrosPermitidos.map(e => `<option value="${e.nome}">${e.nome}</option>`).join('');
+
+        if (papel === 'LÍDER') elArea.disabled = true;
+        if (papel === 'OPERADOR') { elArea.disabled = true; elResp.disabled = true; elExec.disabled = true; }
+
         atualizarAtividadesEExecutores(idArea, idArea.replace('area', 'atividade'), idExec);
     }
     function atualizarAtividadesEExecutores(idArea, idAtiv, idExec) {
@@ -1103,7 +1336,8 @@
         const d2 = document.getElementById('kpi-data-fim').value;
         if(!d1 || !d2) return;
         const inicio = new Date(d1); const fim = new Date(d2);
-        const tarefasPeriodo = tarefasGlobais.filter(t => {
+        const base = obterTarefasJurisdicao();
+        const tarefasPeriodo = base.filter(t => {
             const pts = t.data.split('/');
             const dt = new Date(pts[2], pts[1]-1, pts[0]);
             return dt >= inicio && dt <= fim;
@@ -1115,13 +1349,52 @@
       renderizarCalendario(); 
       atualizarKpisEAnalises();
     }
+    function popularSelectSuperior() {
+        const nomeEditando = document.getElementById('m-nome-original').value.trim();
+        const pSup = (p) => String(p || '').trim().toUpperCase();
+        const superiores = equipeGlobal.filter(m => m.status === 'Ativo' && (pSup(m.papel) === 'ADMIN' || pSup(m.papel) === 'GESTOR' || pSup(m.papel) === 'LÍDER') && (!nomeEditando || m.nome !== nomeEditando));
+        const selSup = document.getElementById('m-superior');
+        const valAtual = selSup ? selSup.value : '';
+        if (!selSup) return;
+        selSup.innerHTML = '<option value="">Nenhum (Direto)</option>' + superiores.map(s => `<option value="${s.nome}">${s.nome} (${s.papel})</option>`).join('');
+        if (valAtual && Array.from(selSup.options).some(o => o.value === valAtual)) selSup.value = valAtual;
+    }
     function carregarEquipeUI() {
         const lista = document.getElementById('lista-equipe-ui');
-        lista.innerHTML = equipeGlobal.map(m => `
+        const normalizarLista = (txt) => String(txt || '').split(',').map(s => s.trim()).filter(Boolean);
+        const papel = String(perfilLogado || '').trim().toUpperCase();
+        const areasU = normalizarLista(usuarioAreas).map(a => a.toLowerCase());
+        const nomeU = String(usuarioLogado || '').trim().toLowerCase();
+
+        let equipeVisivel = equipeGlobal.slice();
+        if (papel === 'ADMIN') {
+            equipeVisivel = equipeGlobal.slice();
+        } else if (papel === 'GESTOR') {
+            equipeVisivel = equipeGlobal.filter(m => {
+                const p = String(m.papel || '').trim().toUpperCase();
+                if (p === 'ADMIN') return false;
+                const areasM = normalizarLista(m.areas).map(a => a.toLowerCase());
+                if (areasU.includes('todas')) return true;
+                return areasM.some(a => areasU.includes(a));
+            });
+        } else if (papel === 'LÍDER') {
+            const areaUnica = normalizarLista(usuarioAreas).find(a => a.toLowerCase() !== 'todas') || normalizarLista(usuarioAreas)[0] || '';
+            equipeVisivel = equipeGlobal.filter(m => {
+                const p = String(m.papel || '').trim().toUpperCase();
+                if (p !== 'OPERADOR' && p !== 'LÍDER') return false;
+                return normalizarLista(m.areas).some(a => String(a).toLowerCase() === String(areaUnica).toLowerCase());
+            });
+        } else {
+            // OPERADOR
+            equipeVisivel = equipeGlobal.filter(m => String(m.nome || '').trim().toLowerCase() === nomeU);
+        }
+
+        lista.innerHTML = equipeVisivel.map(m => `
             <div class="list-item">
                 <div class="list-item-info">
                     <strong>${m.nome}</strong>
                     <span>${m.papel} | ${m.status}</span>
+                    ${m.superior ? `<div class="text-[10px] text-gray-500 mt-1 flex items-center gap-1">👤 Sup: ${String(m.superior).replace(/</g, '')}</div>` : ''}
                 </div>
                 <div class="flex gap-2">
                     <button onclick="prepararEdicaoMembro('${m.nome}')" class="k-btn-icon">✏️</button>
@@ -1130,16 +1403,30 @@
             </div>
         `).join('') || '<p class="text-xs text-gray-500 text-center py-4">Nenhum membro cadastrado.</p>';
         const papelSel = document.getElementById('m-papel');
-        papelSel.innerHTML = '<option value="OPERADOR">OPERADOR (Sem Login)</option><option value="USER">USUÁRIO (Vê suas tarefas)</option><option value="GESTOR">GESTOR (Vê suas áreas)</option><option value="ADMIN">ADMIN (Controle Total)</option>';
+        papelSel.innerHTML = '<option value="OPERADOR">OPERADOR (Acesso por Token / Executor)</option><option value="LÍDER">LÍDER (Gestão de 1 Área / Acesso por Token)</option><option value="GESTOR">GESTOR (Gestão Multi-Áreas / HUB)</option><option value="ADMIN">ADMIN (Configurações / HUB)</option>';
+        popularSelectSuperior();
         const containerAreas = document.getElementById('container-areas');
         containerAreas.innerHTML = areasConfigGlobal.map(a => `
             <label class="flex items-center gap-1">
-                <input type="checkbox" name="m-areas" value="${a}"> ${a}
+                <input type="checkbox" name="m-areas" value="${a}" onchange="if(document.getElementById('m-papel').value === 'LÍDER' && this.checked) { Array.from(document.querySelectorAll('input[name=\\'m-areas\\']')).forEach(cb => { if(cb !== this) cb.checked = false; }) }"> ${a}
             </label>
         `).join('');
+
+        // Contador de licenças (total cadastrado vs limite)
+        const elCont = document.getElementById('contador-licencas');
+        if (elCont) {
+            elCont.textContent = `Licenças: ${equipeGlobal.length}/${limiteEquipeGlobal}`;
+            const atingiu = equipeGlobal.length >= limiteEquipeGlobal;
+            elCont.className = `text-xs font-bold px-2 py-1 rounded ${atingiu ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`;
+        }
+        ajustarCamposEquipe();
     }
     async function salvarMembroEquipe(e) {
         e.preventDefault();
+        if (document.getElementById('m-acao').value === 'novo' && equipeGlobal.length >= limiteEquipeGlobal) {
+            toast.show(`❌ Limite de licenças atingido (${limiteEquipeGlobal} utilizadores). Contate o HUB para upgrade.`);
+            return;
+        }
         const nomeDigitado = document.getElementById('m-nome').value.trim();
         const acao = document.getElementById('m-acao').value;
         const nomeOriginal = document.getElementById('m-nome-original').value;
@@ -1159,7 +1446,7 @@
         let loginFinal = document.getElementById('m-login').value;
         let senhaFinal = document.getElementById('m-senha').value;
 
-        // Se for USER ou OPERADOR, grava o PIN no lugar do Login
+        // OPERADOR e LÍDER: PIN no login; ADMIN e GESTOR via HUB (não gravados localmente neste fluxo)
         if (papel !== 'ADMIN' && papel !== 'GESTOR') {
             loginFinal = document.getElementById('m-token').value.toUpperCase();
             senhaFinal = "";
@@ -1170,6 +1457,7 @@
             nome: nomeDigitado, papel: papel, areas: areas,
             whatsapp: document.getElementById('m-whatsapp').value,
             status: document.getElementById('m-status').value,
+            superior: document.getElementById('m-superior').value,
             login: loginFinal, senha: senhaFinal
         };
 
@@ -1190,14 +1478,16 @@
         if(!m) return;
         document.getElementById('m-acao').value = 'editar';
         document.getElementById('m-nome-original').value = m.nome;
+        popularSelectSuperior();
         document.getElementById('m-nome').value = m.nome;
         document.getElementById('m-papel').value = m.papel;
         document.getElementById('m-whatsapp').value = m.whatsapp;
         document.getElementById('m-status').value = m.status;
+        document.getElementById('m-superior').value = m.superior || '';
         document.getElementById('m-login').value = m.login || '';
         document.getElementById('m-senha').value = m.senha || '';
         document.getElementById('m-token').value = m.login || '';
-        const areasArr = m.areas.split(',').map(s => s.trim());
+        const areasArr = String(m.areas || '').split(',').map(s => s.trim()).filter(Boolean);
         document.querySelectorAll('input[name="m-areas"]').forEach(i => i.checked = areasArr.includes(i.value));
         document.getElementById('m-titulo-form').innerText = "Editar Membro";
         document.getElementById('m-btn-salvar').innerText = "Salvar Alterações";
@@ -1210,22 +1500,41 @@
         document.getElementById('m-titulo-form').innerText = "Novo Membro";
         document.getElementById('m-btn-salvar').innerText = "+ Cadastrar";
         document.getElementById('m-btn-cancelar').style.display = 'none';
+        ajustarCamposEquipe();
     }
     function ajustarCamposEquipe() {
-        const papel = document.getElementById('m-papel').value;
+        const sel = document.getElementById('m-papel');
+        const acao = document.getElementById('m-acao').value;
+        const papel = sel ? sel.value : '';
         const boxAdmin = document.getElementById('box-credenciais-admin');
         const boxToken = document.getElementById('box-credenciais-token');
+        const boxAvisoHub = document.getElementById('box-aviso-hub');
 
-        if (papel === 'ADMIN' || papel === 'GESTOR') {
-            boxAdmin.style.display = 'block';
+        if (sel) {
+            Array.from(sel.options).forEach(opt => {
+                if (acao === 'novo' && (opt.value === 'ADMIN' || opt.value === 'GESTOR')) {
+                    opt.disabled = true;
+                    opt.style.display = 'none';
+                    if (papel === 'ADMIN' || papel === 'GESTOR') sel.value = 'OPERADOR';
+                } else {
+                    opt.disabled = false;
+                    opt.style.display = 'block';
+                }
+            });
+        }
+
+        const papelAtual = sel ? sel.value : '';
+
+        if (papelAtual === 'ADMIN' || papelAtual === 'GESTOR') {
+            boxAdmin.style.display = 'none';
             boxToken.style.display = 'none';
+            if (boxAvisoHub) boxAvisoHub.style.display = 'block';
         } else {
-            // Para USER e OPERADOR
             boxAdmin.style.display = 'none';
             boxToken.style.display = 'block';
-            // Auto-gera token se estiver vazio
-            if(!document.getElementById('m-token').value) {
-                document.getElementById('m-token').value = Math.random().toString(36).substring(2,7).toUpperCase();
+            if (boxAvisoHub) boxAvisoHub.style.display = 'none';
+            if (!document.getElementById('m-token').value) {
+                document.getElementById('m-token').value = Math.random().toString(36).substring(2, 7).toUpperCase();
             }
         }
     }
