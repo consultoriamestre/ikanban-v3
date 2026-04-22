@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>iFeedback v3.0 | Corporate Ultimate</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Poppins:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root { --bg-dark: #000000; --bg-panel: #1E1E1E; --text-light: #F5F5F5; --brand-gold: #FFD700; --font-heading: 'Montserrat', sans-serif; --font-body: 'Poppins', sans-serif; }
+        body { background-color: var(--bg-dark); color: var(--text-light); font-family: var(--font-body); margin: 0; overflow-x: hidden; }
+        h1, h2, h3, h4 { font-family: var(--font-heading); }
+        .card { background: var(--bg-panel); border: 1px solid #333; border-radius: 8px; padding: 24px; }
+        .gold-text { color: var(--brand-gold); }
+        .input-mestre { width: 100%; background: #2A2A2A; border: 1px solid #444; color: #fff; border-radius: 6px; padding: 10px; font-size: 12px; outline: none; margin-top: 5px; }
+        .input-mestre:focus { border-color: var(--brand-gold); }
+        .btn-primario { background-color: var(--brand-gold); color: var(--bg-dark); font-weight: 700; border: none; padding: 12px 24px; border-radius: 6px; cursor: pointer; transition: 0.3s; width: 100%; font-family: var(--font-heading); text-transform: uppercase; font-size: 11px; letter-spacing: 1px; }
+        .btn-primario:hover { background-color: #e6c200; transform: translateY(-2px); }
+        .btn-outline { background-color: transparent; border: 1px solid var(--brand-gold); color: var(--brand-gold); font-weight: 600; padding: 6px 12px; border-radius: 4px; cursor: pointer; text-transform: uppercase; font-size: 9px; transition: 0.3s;}
+        .btn-outline:hover { background-color: rgba(255,215,0,0.1); }
+        
+        .tab-btn { background: transparent; border: none; color: #777; font-family: var(--font-heading); font-size: 12px; text-transform: uppercase; padding: 10px 20px; cursor: pointer; border-bottom: 2px solid transparent; transition: 0.3s; }
+        .tab-btn.active { color: var(--brand-gold); border-bottom-color: var(--brand-gold); }
+        .tab-content { display: none !important; } .tab-content.active { display: block !important; animation: fadeIn 0.4s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        
+        #global-loader { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); display: none; justify-content: center; align-items: center; z-index: 9999; }
+        .spinner { width: 40px; height: 40px; border: 3px solid rgba(255,215,0,0.2); border-left-color: var(--brand-gold); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        
+        #global-toast { position: fixed; bottom: 20px; right: 20px; background: var(--brand-gold); color: #000; padding: 12px 24px; border-radius: 4px; font-weight: 600; font-size: 12px; transform: translateY(100px); opacity: 0; transition: 0.4s; z-index: 9998; font-family: var(--font-heading); }
+        #global-toast.show { transform: translateY(0); opacity: 1; }
+
+        .admin-only, .gestor-only { display: none; }
+        #login-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; background: var(--bg-dark); z-index: 5000; display: flex; align-items: center; justify-content: center; flex-direction: column; }
+        
+        .overlay { position: fixed; top:0; left:0; width: 100%; height: 100vh; background: rgba(0,0,0,0.7); z-index: 5999; display: none;}
+        #modal-tarefas { position: fixed; top: 0; right: -100%; width: 100%; max-width: 550px; height: 100vh; background: #181818; box-shadow: -5px 0 20px rgba(0,0,0,0.8); z-index: 6000; transition: 0.4s ease-in-out; border-left: 1px solid #333; overflow-y: auto;}
+        #modal-tarefas.open { right: 0; }
+        
+        .mod-tab-btn { background: transparent; border: none; color: #777; font-family: var(--font-heading); font-size: 10px; text-transform: uppercase; padding: 5px 15px; cursor: pointer; border-bottom: 2px solid transparent; transition: 0.3s; font-weight: bold; }
+        .mod-tab-btn.active { color: var(--brand-gold); border-bottom-color: var(--brand-gold); }
+        .mod-tab-content { display: none; } .mod-tab-content.active { display: block; animation: fadeIn 0.4s; }
+        
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #1E1E1E; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #FFD700; }
+    </style>
+</head>
+<body class="p-6 md:p-10">
+    <div id="global-loader"><div class="spinner"></div></div>
+    <div id="global-toast">Ação concluída</div>
+
+    <div id="overlay-grafico" class="overlay" onclick="fecharGraficoExpandido()"></div>
+    <div id="modal-grafico" class="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[95%] h-[85vh] bg-[#181818] border border-zinc-700 rounded-lg shadow-2xl z-[6000] p-6 hidden flex-col">
+        <div class="flex justify-between items-center mb-4">
+            <h2 id="titulo-grafico-expandido" class="text-lg gold-text uppercase font-bold tracking-widest">Análise Detalhada</h2>
+            <button onclick="fecharGraficoExpandido()" class="text-zinc-500 hover:text-white font-bold text-2xl">&times;</button>
+        </div>
+        <div class="flex-grow relative w-full h-full overflow-x-auto"><div id="modal-grafico-container" style="min-width: 800px; height: 100%; position: relative;"><canvas id="canvas-expandido"></canvas></div></div>
+    </div>
+
+    <div id="overlay-tarefas" class="overlay" onclick="fecharModalTarefas()"></div>
+    <div id="modal-tarefas" class="p-6 flex flex-col h-full">
+        <div class="flex justify-between items-center mb-4 border-b border-zinc-800 pb-4">
+            <div>
+                <h2 class="text-lg gold-text uppercase font-bold tracking-widest">Ciclo de Mentoria</h2>
+                <p id="mod_status_marco" class="text-[10px] uppercase font-bold px-2 py-0.5 bg-zinc-800 rounded inline-block mt-1"></p>
+            </div>
+            <button onclick="fecharModalTarefas()" class="text-zinc-500 hover:text-white font-bold text-xl">&times;</button>
+        </div>
+        
+        <div class="bg-black/30 p-4 rounded-lg border border-zinc-800 mb-6">
+            <div class="grid grid-cols-2 gap-4 mb-3 pb-3 border-b border-zinc-800/50">
+                <div><p class="text-[9px] text-zinc-500 uppercase">Performance Base</p><p id="mod_perf_atual" class="text-sm text-zinc-300 font-bold"></p></div>
+                <div><p class="text-[9px] text-zinc-500 uppercase">Alvo do Ciclo</p><p id="mod_perf_alvo" class="text-sm gold-text font-bold"></p></div>
+            </div>
+            <p id="mod_diag" class="text-xs text-zinc-300 mb-2"></p>
+            <p id="mod_acao" class="text-xs text-zinc-300 mb-3"></p>
+            <div class="bg-zinc-900 rounded p-2 text-center border border-zinc-700">
+                <p class="text-[9px] text-zinc-500 uppercase">Prazo do Ciclo: <strong id="mod_prazo_txt" class="text-white"></strong></p>
+            </div>
+        </div>
+        
+        <div class="flex gap-2 border-b border-zinc-800 mb-4">
+            <button id="btn-mod-tarefas" class="mod-tab-btn active" onclick="switchModalTab('tarefas')">Tarefas (Esteira)</button>
+            <button id="btn-mod-evolucao" class="mod-tab-btn" onclick="switchModalTab('evolucao')">Diário de Evolução</button>
+        </div>
+
+        <div class="flex-grow overflow-hidden relative">
+            <div id="mod-tab-tarefas" class="mod-tab-content active h-full overflow-y-auto pr-2">
+                <div class="space-y-3 mb-6" id="box-add-tarefa">
+                    <input type="hidden" id="mod_id_sessao">
+                    <input type="text" id="mod_nova_desc" class="input-mestre" placeholder="Descrição da Tarefa...">
+                    <div class="grid grid-cols-2 gap-2"><select id="mod_novo_resp" class="input-mestre"></select><input type="date" id="mod_novo_prazo" class="input-mestre" title="Prazo da Tarefa"></div>
+                    <button onclick="salvarNovaTarefa()" class="btn-primario !py-2">Adicionar à Esteira</button>
+                </div>
+                <div id="mod_lista_tarefas" class="space-y-2 pb-10"></div>
+            </div>
+            <div id="mod-tab-evolucao" class="mod-tab-content h-full overflow-y-auto pr-2">
+                <div class="space-y-3 mb-6" id="box-add-evolucao">
+                    <textarea id="mod_novo_log" class="input-mestre h-20" placeholder="Registre o acompanhamento ou feedback de hoje..."></textarea>
+                    <button onclick="salvarEvolucaoMarco()" class="btn-primario !py-2 !bg-blue-600 !text-white hover:!bg-blue-500">Gravar no Diário</button>
+                </div>
+                <div class="bg-black/20 p-3 rounded border border-zinc-800 mb-10 text-[10px] text-zinc-400 whitespace-pre-wrap font-mono" id="mod_historico_log">Nenhum registro.</div>
+            </div>
+        </div>
+
+        <div class="pt-4 border-t border-zinc-800 mt-auto" id="box-encerrar-marco">
+            <button onclick="encerrarMarco()" class="w-full bg-red-600 hover:bg-red-500 text-white font-bold uppercase text-[10px] py-3 rounded transition">Encerrar Ciclo de Mentoria</button>
+        </div>
+    </div>
+
+    <div id="overlay-cadastro" class="overlay" onclick="fecharModalCadastro()"></div>
+    <div id="modal-cadastro" class="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[95%] max-w-md bg-[#1E1E1E] border border-zinc-700 rounded-lg shadow-2xl z-[6000] p-6 hidden">
+        <div class="flex justify-between items-center mb-4">
+            <h2 id="titulo-cadastro" class="text-lg gold-text uppercase font-bold">Novo Cadastro Local</h2>
+            <button onclick="fecharModalCadastro()" class="text-zinc-500 hover:text-white font-bold text-2xl">&times;</button>
+        </div>
+
+        <div class="space-y-3 max-h-[70vh] overflow-y-auto">
+            <input type="hidden" id="cad_id">
+            <input type="hidden" id="cad_token_novo">
+            
+            <p class="text-[9px] text-zinc-500 mb-4 pb-2 border-b border-zinc-800">Nota: O cadastro de acessos ao painel gerencial deve ser feito diretamente no Hub Master. Este painel gera apenas os PINs operacionais.</p>
+
+            <div>
+                <label class="text-[10px] text-zinc-400 uppercase">Nome do Colaborador *</label>
+                <input type="text" id="cad_nome" class="input-mestre" placeholder="Ex: Roberto Silva" autocomplete="off">
+            </div>
+            
+            <div>
+                <label class="text-[10px] text-zinc-400 uppercase">Loja / Unidade *</label>
+                <input type="text" id="cad_loja" class="input-mestre" placeholder="Ex: 1000 ou TODAS">
+            </div>
+            
+            <div>
+                <label class="text-[10px] text-zinc-400 uppercase">Gestor Direto *</label>
+                <select id="cad_gestor" class="input-mestre"></select>
+            </div>
+            
+            <div>
+                <label class="text-[10px] text-zinc-400 uppercase">Função Organizacional</label>
+                <select id="cad_funcao" class="input-mestre">
+                    <option value="User">User (Vendedor / Operador)</option>
+                    <option value="Gestor">Gestor de Equipe</option>
+                </select>
+            </div>
+            
+            <div id="box_token_group" class="mt-4 p-3 bg-black/30 border border-zinc-800 rounded flex items-center justify-between">
+                <div>
+                    <label class="text-[10px] text-zinc-400 uppercase">Token de Acesso (PIN)</label>
+                    <div id="cad_token_display" class="font-mono text-lg gold-text font-bold mt-1">- Automático -</div>
+                </div>
+                <button type="button" onclick="gerarNovoToken()" class="btn-outline !py-1 !px-3 !text-[9px]" title="Forçar novo token">↻ Trocar PIN</button>
+            </div>
+        </div>
+        
+        <div class="flex gap-2 mt-6 border-t border-zinc-800 pt-4">
+            <button onclick="salvarCadastro()" class="flex-1 btn-primario !py-2">Salvar Colaborador</button>
+            <button onclick="fecharModalCadastro()" class="flex-1 btn-outline !py-2">Cancelar</button>
+        </div>
+    </div>
+
+    <div id="login-screen">
+        <div class="flex gap-6 mb-8 justify-center w-full max-w-sm mx-auto">
+            <img src="Mestria360Logo_gray.png" alt="Mestria360" class="h-12 w-auto">
+            <img src="Logo mestre ftransp.png" alt="Mestre Empresarial" class="h-12 w-auto">
+        </div>
+        
+        <div class="card w-full max-w-sm text-center" id="box-login-tradicional">
+            <h1 class="text-3xl font-bold gold-text tracking-tighter mb-1">iFEEDBACK</h1>
+            <p class="text-[9px] text-zinc-500 uppercase tracking-widest mb-8">Corporate Edition v3.0</p>
+            <div class="space-y-4 text-left">
+                <div><label class="text-[10px] text-zinc-400 uppercase">Código da Empresa / Loja</label><input type="text" id="log_empresa" class="input-mestre" placeholder="Ex: Mestria360"></div>
+                <div><label class="text-[10px] text-zinc-400 uppercase">Login</label><input type="text" id="log_user" class="input-mestre"></div>
+                <div><label class="text-[10px] text-zinc-400 uppercase">Senha</label><input type="password" id="log_pass" class="input-mestre" onkeypress="if(event.key === 'Enter') efetuarLogin();"></div>
+                <button onclick="efetuarLogin()" class="btn-primario !mt-6">Entrar no Sistema</button>
+            </div>
+            <div class="mt-6 pt-4 border-t border-zinc-800">
+                <button onclick="toggleLoginMode('token')" class="text-[10px] text-zinc-400 hover:text-brand-gold uppercase transition">Acesso Rápido (Vendedores) &rarr;</button>
+            </div>
+        </div>
+
+        <div class="card w-full max-w-sm text-center hidden" id="box-login-token">
+            <h1 class="text-3xl font-bold gold-text tracking-tighter mb-1">ACESSO RÁPIDO</h1>
+            <p class="text-[9px] text-zinc-500 uppercase tracking-widest mb-8">Portal do Vendedor</p>
+            <div class="space-y-4 text-left">
+                <div><label class="text-[10px] text-zinc-400 uppercase">Código da Empresa / Loja</label><input type="text" id="log_empresa_token" class="input-mestre" placeholder="Ex: Mestria360"></div>
+                <div>
+                    <label class="text-[10px] text-zinc-400 uppercase">Seu Token (PIN)</label>
+                    <input type="text" id="log_token" class="input-mestre text-center text-lg tracking-widest font-bold uppercase" placeholder="Ex: A7X92" maxlength="5" onkeypress="if(event.key === 'Enter') efetuarLoginToken();">
+                </div>
+                <button onclick="efetuarLoginToken()" class="btn-primario !mt-6 !bg-blue-600 !text-white hover:!bg-blue-500">Acessar Painel</button>
+            </div>
+            <div class="mt-6 pt-4 border-t border-zinc-800">
+                <button onclick="toggleLoginMode('tradicional')" class="text-[10px] text-zinc-400 hover:text-brand-gold uppercase transition">&larr; Voltar ao Login Corporativo</button>
+            </div>
+        </div>
+        
+        <footer class="absolute bottom-6 text-center w-full text-[9px] text-zinc-500 uppercase tracking-widest left-0">
+            MestrIA 360 | Gestão Inteligente, Decisões Humanas
+        </footer>
+    </div>
+
+    <div id="app-container" style="display: none; padding-bottom: 60px;">
+        <header class="mb-8 border-b border-zinc-800 pb-4 flex justify-between items-center gap-6">
+            <div class="flex-grow">
+                <h1 class="text-3xl font-bold gold-text tracking-tighter">iFEEDBACK <span class="text-white text-[10px] uppercase tracking-widest ml-2">v3.0</span></h1>
+                <p class="text-[10px] text-zinc-400 mt-1">Usuário: <span id="user-display-name" class="text-white font-bold"></span> <span id="user-display-role" class="ml-2 px-2 py-0.5 bg-zinc-800 rounded text-[9px] uppercase gold-text"></span></p>
+            </div>
+            <div class="flex items-center gap-6 flex-shrink-0">
+                <img src="Mestria360Logo_gray.png" alt="Mestria360" class="h-9 w-auto hidden md:block">
+                <img src="Logo mestre ftransp.png" alt="Mestre Empresarial" class="h-9 w-auto hidden md:block">
+                <button onclick="efetuarLogout()" class="text-xs text-zinc-500 hover:text-white uppercase bg-red-600 hover:bg-red-500 px-3 py-2 rounded font-bold transition">Sair</button>
+            </div>
+        </header>
+
+        <div class="flex flex-wrap gap-4 mt-1 border-b border-zinc-800 mb-8" id="main-nav-buttons">
+            <button id="btn-tab-dashboard" class="tab-btn active" onclick="switchTab('tab-dashboard')">Painel de Resultados</button>
+            <button id="btn-tab-lancamento" class="tab-btn gestor-only" onclick="switchTab('tab-lancamento'); carregarResultados();">Lançamentos</button>
+            <button id="btn-tab-sessao" class="tab-btn gestor-only" onclick="switchTab('tab-sessao'); carregarMarcosAtivos();">Atividades Marco</button>
+            <button id="btn-tab-setup" class="tab-btn gestor-only" onclick="switchTab('tab-setup'); carregarMetasAtivas();">Gestão de Metas</button>
+            <button id="btn-tab-cadastro" class="tab-btn gestor-only" onclick="switchTab('tab-cadastro'); carregarCadastros();">Cadastro de Operação</button>
+            <button id="btn-tab-catalogo" class="tab-btn admin-only" onclick="switchTab('tab-catalogo'); carregarCatalogoAdmin();">Catálogo de Metas</button>
+        </div>
+
+        <main>
+            <div id="tab-dashboard" class="tab-content active">
+                <div class="grid grid-cols-1 gap-6">
+                    <div class="card flex justify-between items-center gap-4 py-4" id="div-filtro-dash">
+                        <h2 class="text-sm gold-text uppercase font-bold truncate">Análise de Desempenho</h2>
+                        <div id="wrapper-dash-vend" class="flex gap-2 items-center flex-shrink-0">
+                            <label class="text-[10px] text-zinc-500 uppercase">Visão:</label>
+                            <select id="dash_vend" class="input-mestre !mt-0 !py-1 w-56" onchange="syncFiltros(this.value)"></select>
+                        </div>
+                    </div>
+
+                    <div id="quadro-dashboard" class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                        <div class="card lg:col-span-1 h-auto flex flex-col">
+                            <h3 class="text-xs text-white uppercase font-bold mb-4">Resumo Consolidado</h3>
+                            <div id="dash-resumo-perf" class="space-y-3 flex-grow overflow-y-auto pr-1 text-[11px]"><p class="text-center py-6 text-zinc-600">Selecione uma análise no topo.</p></div>
+                        </div>
+                        <div id="container-graficos-holistic" class="lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+                    </div>
+
+                    <div id="drilldown-equipe" class="card mt-2 hidden">
+                        <h3 class="text-xs gold-text uppercase font-bold mb-4">Composição da EquipE (Liderados)</h3>
+                        <div class="overflow-x-auto"><table class="w-full text-left text-[11px]" id="tb-drilldown"></table></div>
+                    </div>
+
+                    <div class="card overflow-hidden mt-2">
+                        <h2 class="text-sm gold-text mb-4 uppercase font-bold border-b border-zinc-700 pb-2">Acompanhamento e Execução</h2>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-[11px]">
+                                <thead><tr class="text-zinc-500 uppercase text-[9px] border-b border-zinc-800"><th class="pb-2 w-20">Prazo</th><th class="pb-2 w-40">Colaborador</th><th class="pb-2 w-32">Foco</th><th class="pb-2">Progresso (Tarefas)</th><th class="pb-2 text-right w-24">Ações</th></tr></thead>
+                                <tbody id="tb_acompanhamento"><tr><td colspan="5" class="text-center py-4 text-zinc-600">Nenhum plano de ação em aberto.</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-lancamento" class="tab-content">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="card lg:col-span-1 self-start">
+                        <h2 id="lancamento-title" class="text-sm text-blue-400 mb-4 uppercase font-bold border-b border-zinc-700 pb-2">Registrar Lançamento Diário</h2>
+                        <div class="space-y-3">
+                            <input type="hidden" id="r_id_edit">
+                            <select id="r_vend" class="input-mestre" onchange="carregarResultados()"></select>
+                            <select id="r_ind" class="input-mestre"></select>
+                            <input type="date" id="r_data" class="input-mestre">
+                            <input type="text" id="r_valor" class="input-mestre" placeholder="Apurado (ex: 2.500,50)">
+                            <div class="flex gap-2 pt-2">
+                                <button id="btn-save-resultado" onclick="registrarResultado()" class="btn-primario !bg-blue-600 !text-white w-full hover:!bg-blue-500">Gravar</button>
+                                <button id="btn-cancel-resultado" onclick="cancelarEdicaoResultado()" style="display:none;" class="btn-primario !bg-zinc-700 !text-white hover:!bg-zinc-600 w-full">Cancelar</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card lg:col-span-2 overflow-hidden">
+                        <h2 class="text-sm text-white mb-4 uppercase font-bold border-b border-zinc-700 pb-2">Últimos Lançamentos Apurados</h2>
+                        <div class="overflow-x-auto h-[400px]">
+                            <table class="w-full text-left text-[11px]">
+                                <thead><tr class="text-zinc-500 uppercase text-[9px] border-b border-zinc-800"><th class="pb-2">Data</th><th class="pb-2">Colaborador</th><th class="pb-2">Indicador</th><th class="pb-2 text-right">Valor Apurado</th><th class="pb-2 text-right">Ação</th></tr></thead>
+                                <tbody id="tb_resultados_ativos"><tr><td colspan="5" class="text-center py-4 text-zinc-600">Selecione um colaborador acima.</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-sessao" class="tab-content">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="card lg:col-span-1 self-start">
+                        <h2 id="marco-title" class="text-sm gold-text mb-4 uppercase font-bold border-b border-zinc-700 pb-2">Adicionar ou Editar Marco</h2>
+                        <div class="space-y-3">
+                            <input type="hidden" id="f_id_edit">
+                            <select id="f_vend" class="input-mestre" onchange="carregarMarcosAtivos(); preencherPerformanceAtual()"></select>
+                            <input type="text" id="f_gest" class="input-mestre" readonly>
+                            <input type="date" id="f_data" class="input-mestre" title="Data do Início">
+                            <select id="f_ind" class="input-mestre" onchange="preencherPerformanceAtual()"></select>
+                            <div class="grid grid-cols-2 gap-2 mt-2 border-t border-zinc-800 pt-2">
+                                <div><label class="text-[9px] text-zinc-500 uppercase">Perf. Base</label><input type="text" id="f_perf_atual" class="input-mestre !mt-0" placeholder="Automático/Manual"></div>
+                                <div><label class="text-[9px] text-zinc-500 uppercase gold-text">Alvo Ciclo</label><input type="text" id="f_desemp_desejado" class="input-mestre !mt-0" placeholder="Ex: 35.0"></div>
+                            </div>
+                            <div><label class="text-[9px] text-zinc-500 uppercase">Prazo do Marco</label><input type="date" id="f_prazo_marco" class="input-mestre !mt-0"></div>
+                            <textarea id="f_diag" class="input-mestre h-16 mt-2" placeholder="Diagnóstico/Causa..."></textarea>
+                            <textarea id="f_acao" class="input-mestre h-16" placeholder="Plano de Ação Base..."></textarea>
+                            <div class="flex gap-2 pt-2">
+                                <button id="btn-save-marco" onclick="registrarMarco()" class="btn-primario mt-2">Gravar Ciclo</button>
+                                <button id="btn-cancel-marco" onclick="cancelarEdicaoMarco()" style="display:none;" class="btn-primario !bg-zinc-700 !text-white mt-2 hover:!bg-zinc-600">Cancelar</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card lg:col-span-2 overflow-hidden">
+                        <h2 class="text-sm text-white mb-4 uppercase font-bold border-b border-zinc-700 pb-2">Histórico de Ciclos de Mentoria</h2>
+                        <div class="overflow-x-auto h-[500px]">
+                            <table class="w-full text-left text-[11px]">
+                                <thead><tr class="text-zinc-500 uppercase text-[9px] border-b border-zinc-800">
+                                    <th class="pb-2 w-16">Data</th><th class="pb-2 w-24">Indicador</th>
+                                    <th class="pb-2 w-32">Diagnóstico</th><th class="pb-2">Ação Base</th>
+                                    <th class="pb-2 w-20">Prazo</th><th class="pb-2 text-right w-10">Editar</th>
+                                </tr></thead>
+                                <tbody id="tb_marcos_ativos"><tr><td colspan="6" class="text-center py-4 text-zinc-600">Selecione um colaborador no filtro acima.</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-cadastro" class="tab-content">
+                <div class="card">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-lg gold-text uppercase font-bold">Cadastro da Operação Local</h2>
+                        <button onclick="abrirModalCadastro()" class="btn-outline">+ Novo Cadastro</button>
+                    </div>
+                    
+                    <div class="mb-4 flex gap-2">
+                        <input type="text" id="filtro_cadastro" class="input-mestre flex-grow" placeholder="Filtrar por nome...">
+                        <select id="filtro_status" class="input-mestre w-40">
+                            <option value="">Todos</option>
+                            <option value="Ativo">Ativo</option>
+                            <option value="Inativo">Inativo</option>
+                        </select>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="border-b border-zinc-700 text-zinc-400 text-[10px] uppercase">
+                                    <th class="text-left py-3 px-2">Nome</th>
+                                    <th class="text-left py-3 px-2">Loja</th>
+                                    <th class="text-left py-3 px-2">Gestor</th>
+                                    <th class="text-left py-3 px-2 gold-text">Login Hub / Token PIN</th>
+                                    <th class="text-left py-3 px-2">Função</th>
+                                    <th class="text-center py-3 px-2">Acesso API</th>
+                                    <th class="text-center py-3 px-2">Status</th>
+                                    <th class="text-center py-3 px-2">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tb_cadastros">
+                                <tr><td colspan="8" class="text-center py-4 text-zinc-600">A carregar...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-setup" class="tab-content">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="card lg:col-span-1 self-start">
+                        <h2 id="setup-title" class="text-sm gold-text mb-4 uppercase font-bold border-b border-zinc-700 pb-2">Atribuir Meta à Equipe</h2>
+                        <div class="space-y-3">
+                            <input type="hidden" id="m_id_edit">
+                            <select id="m_alvo_text" class="input-mestre"></select>
+                            <select id="m_ind" class="input-mestre"></select>
+                            <input type="text" id="m_alvo" class="input-mestre" placeholder="Valor Alvo (ex: 75.000 ou 10,5)">
+                            <div class="mt-4 pt-2 border-t border-zinc-800">
+                                <label class="text-[9px] text-zinc-500 uppercase mb-1 block">Período</label>
+                                <div class="flex gap-4 mb-2 flex-wrap">
+                                    <label class="text-xs text-zinc-300 flex items-center gap-2"><input type="radio" name="tipo_per" value="mes" checked onchange="togglePeriodo()"> Mensal</label>
+                                    <label class="text-xs text-zinc-300 flex items-center gap-2"><input type="radio" name="tipo_per" value="tri" onchange="togglePeriodo()"> Trimestral</label>
+                                    <label class="text-xs text-zinc-300 flex items-center gap-2"><input type="radio" name="tipo_per" value="sem" onchange="togglePeriodo()"> Semestral</label>
+                                    <label class="text-xs text-zinc-300 flex items-center gap-2"><input type="radio" name="tipo_per" value="anu" onchange="togglePeriodo()"> Anual</label>
+                                    <label class="text-xs text-zinc-300 flex items-center gap-2"><input type="radio" name="tipo_per" value="jan" onchange="togglePeriodo()"> Janela</label>
+                                </div>
+                                <div id="box-mes"><input type="month" id="m_mes" class="input-mestre !mt-0"></div>
+                                <div id="box-tri" style="display:none;" class="flex gap-2"><select id="m_tri_q" class="input-mestre !mt-0"><option value="Q1">Q1</option><option value="Q2">Q2</option><option value="Q3">Q3</option><option value="Q4">Q4</option></select><input type="number" id="m_tri_ano" class="input-mestre !mt-0" value="2026"></div>
+                                <div id="box-sem" style="display:none;" class="flex gap-2"><select id="m_sem_s" class="input-mestre !mt-0"><option value="S1">1º Sem</option><option value="S2">2º Sem</option></select><input type="number" id="m_sem_ano" class="input-mestre !mt-0" value="2026"></div>
+                                <div id="box-anu" style="display:none;"><input type="number" id="m_anu_ano" class="input-mestre !mt-0" value="2026" placeholder="Ano (ex: 2026)"></div>
+                                <div id="box-jan" style="display:none;" class="flex gap-2"><input type="date" id="m_jan_inicio" class="input-mestre !mt-0" title="Início"><input type="date" id="m_jan_fim" class="input-mestre !mt-0" title="Fim"></div>
+                            </div>
+                            <div class="flex gap-2 pt-2">
+                                <button id="btn-save-meta" onclick="registrarMeta()" class="btn-primario mt-2">Gravar</button>
+                                <button id="btn-cancel-edit" onclick="cancelarEdicaoMeta()" style="display:none;" class="btn-primario !bg-zinc-700 !text-white mt-2 hover:!bg-zinc-600">Cancelar</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card lg:col-span-2 overflow-hidden">
+                        <div class="flex justify-between items-center mb-4 border-b border-zinc-700 pb-2">
+                            <h2 class="text-sm text-white uppercase font-bold">Metas Ativas da Equipe</h2>
+                            <select id="setup_vend_filtro" class="input-mestre !mt-0 !py-1 w-48" onchange="carregarMetasAtivas()"></select>
+                        </div>
+                        <div class="overflow-x-auto h-[400px]">
+                            <table class="w-full text-left text-[11px]">
+                                <thead><tr class="text-zinc-500 uppercase text-[9px] border-b border-zinc-800"><th class="pb-2">Período</th><th class="pb-2">Alvo Meta</th><th class="pb-2">Indicador</th><th class="pb-2 text-right">Valor Alvo</th><th class="pb-2 text-right">Ação</th></tr></thead>
+                                <tbody id="tb_metas_ativas"><tr><td colspan="5" class="text-center py-4 text-zinc-600">A carregar...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-catalogo" class="tab-content">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="card lg:col-span-1 self-start">
+                        <h2 id="cat-title" class="text-sm gold-text mb-4 uppercase font-bold border-b border-zinc-700 pb-2">Novo Indicador</h2>
+                        <div class="space-y-3">
+                            <input type="hidden" id="cat_id_edit">
+                            <div><label class="text-[10px] text-zinc-400 uppercase">Nome do Indicador</label><input type="text" id="cat_nome" class="input-mestre" placeholder="Ex: Faturamento Bruto"></div>
+                            <div><label class="text-[10px] text-zinc-400 uppercase">Tipo de Medida</label><select id="cat_tipo" class="input-mestre"><option value="Monetário">Monetário (R$)</option><option value="Numérico">Numérico (Qtd)</option><option value="Percentual">Percentual (%)</option></select></div>
+                            <div><label class="text-[10px] text-zinc-400 uppercase">Comportamento (Cálculo)</label><select id="cat_calculo" class="input-mestre"><option value="Acumulado">Soma / Acumulado</option><option value="Índice">Índice / Média</option><option value="Limite">Limite Máximo (Teto)</option></select></div>
+                            <div class="flex gap-2 pt-2">
+                                <button id="btn-save-cat" onclick="salvarCat()" class="btn-primario mt-2">Publicar no Catálogo</button>
+                                <button id="btn-cancel-cat" onclick="cancelarEdicaoCat()" style="display:none;" class="btn-primario !bg-zinc-700 !text-white mt-2 hover:!bg-zinc-600">Cancelar</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card lg:col-span-2 overflow-hidden">
+                        <h2 class="text-sm text-white mb-4 uppercase font-bold border-b border-zinc-700 pb-2">Catálogo de Metas</h2>
+                        <div class="overflow-x-auto h-[400px]">
+                            <table class="w-full text-left text-[11px]">
+                                <thead><tr class="text-zinc-500 uppercase text-[9px] border-b border-zinc-800"><th class="pb-2">Indicador</th><th class="pb-2">Formato</th><th class="pb-2">Lógica</th><th class="pb-2 text-center">Status</th><th class="pb-2 text-right">Ações</th></tr></thead>
+                                <tbody id="tb_catalogo_admin"><tr><td colspan="5" class="text-center py-4 text-zinc-600">A carregar...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+        
+        <footer class="mt-8 pt-4 pb-2 border-t border-zinc-800 text-center text-[10px] text-zinc-500 uppercase tracking-widest fixed bottom-0 w-full left-0 bg-[#000000] z-50">
+            MestrIA 360 | Gestão Inteligente, Decisões Humanas
+        </footer>
+    </div>
+
+    <script>
+        // COLOQUE A SUA URL DO MOTOR CORE AQUI
+        const URL_API_MESTRIA = "https://script.google.com/macros/s/AKfycbzq3ZUpqsQmdsybK_-mS99r7s2ZiR3ebWOGXyHErIyZ_ZZTkuGGkS_5VH-nyawmeVAVSQ/exec"; 
+        
+        let currentSession = null; let currentUser = null; 
+        let listaCatalogoGlob = []; let acompanhamentosGerais = []; 
+        let mapaGraficosInstancias = {}; let mapaDadosGraficos = {}; let graficoExpandidoInstancia = null; 
+        let listaMetasAtivasEdit = []; let listaMarcosAtivosEdit = []; let listaResultadosEdit = [];
+        let ultimoResumoPerformance = []; let listaUsuariosNomes = []; let cadastrosGlobais = [];
+
+        const loader = { show: () => document.getElementById('global-loader').style.display = 'flex', hide: () => document.getElementById('global-loader').style.display = 'none' };
+        const toast = { show: (msg) => { const el = document.getElementById('global-toast'); el.textContent = msg; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 5000); } };
+
+        const api = async (actionName, payload = {}) => {
+            try {
+                const credenciais = currentSession ? { token: currentSession.token, clienteId: currentSession.clienteId, isTokenLocal: currentSession.isTokenLocal } : {};
+                const response = await fetch(URL_API_MESTRIA, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: actionName, dados: payload, credenciais: credenciais }) });
+                const data = await response.json();
+                if (!response.ok) return { sucesso: false, erro: `HTTP ${response.status}` };
+                return data;
+            } catch (error) { return { sucesso: false, erro: "Falha de conexão com a API." }; }
+        };
+
+        function toggleLoginMode(mode) {
+            if(mode === 'token') { document.getElementById('box-login-tradicional').classList.add('hidden'); document.getElementById('box-login-token').classList.remove('hidden'); } 
+            else { document.getElementById('box-login-tradicional').classList.remove('hidden'); document.getElementById('box-login-token').classList.add('hidden'); }
+        }
+
+        async function efetuarLoginToken() {
+            const codigoEmpresa = document.getElementById('log_empresa_token').value.trim(); const token = document.getElementById('log_token').value.trim();
+            if(!codigoEmpresa) return toast.show("Insira o Código da Empresa."); if(!token) return toast.show("Insira seu Token (PIN).");
+            loader.show();
+            const res = await api('acessarViaToken', { codigoEmpresa, token });
+            if (res.sucesso) { currentSession = res; currentUser = res.dados; localStorage.setItem('iFeedbackSession_v3', JSON.stringify(currentSession)); iniciarApp(); } 
+            else { toast.show(res.erro || res.mensagem); }
+            loader.hide();
+        }
+
+        async function efetuarLogin() {
+            const codigoEmpresa = document.getElementById('log_empresa').value.trim(); const login = document.getElementById('log_user').value.trim(); const senha = document.getElementById('log_pass').value.trim();
+            if(!codigoEmpresa) return toast.show("Insira o Código da Empresa.");
+            loader.show();
+            const res = await api('acessarModulo', { codigoEmpresa, login, senha });
+            if (res.sucesso) { currentSession = res; currentUser = res.dados; localStorage.setItem('iFeedbackSession_v3', JSON.stringify(currentSession)); iniciarApp(); } 
+            else { toast.show(res.erro || res.mensagem); }
+            loader.hide();
+        }
+
+        window.onload = async () => {
+            const sessionStr = localStorage.getItem('iFeedbackSession_v3');
+            if (sessionStr) { currentSession = JSON.parse(sessionStr); currentUser = currentSession.dados; iniciarApp(); }
+        };
+
+        function efetuarLogout() { localStorage.removeItem('iFeedbackSession_v3'); location.reload(); }
+
+        function switchTab(tabId) { document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active')); document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active')); const target = document.getElementById('btn-' + tabId); if(target) target.classList.add('active'); document.getElementById(tabId).classList.add('active'); }
+        function switchModalTab(tabName) { document.querySelectorAll('.mod-tab-content').forEach(el => el.classList.remove('active')); document.querySelectorAll('.mod-tab-btn').forEach(el => { el.classList.remove('active', 'text-brand-gold', 'border-brand-gold'); el.classList.add('text-zinc-500', 'border-transparent'); }); document.getElementById('mod-tab-' + tabName).classList.add('active'); let btn = document.getElementById('btn-mod-' + tabName); btn.classList.add('active', 'text-brand-gold', 'border-brand-gold'); btn.classList.remove('text-zinc-500', 'border-transparent'); }
+        function togglePeriodo() { const tipo = document.querySelector('input[name="tipo_per"]:checked').value; document.getElementById('box-mes').style.display = tipo === 'mes' ? 'block' : 'none'; document.getElementById('box-tri').style.display = tipo === 'tri' ? 'flex' : 'none'; document.getElementById('box-sem').style.display = tipo === 'sem' ? 'flex' : 'none'; document.getElementById('box-anu').style.display = tipo === 'anu' ? 'block' : 'none'; document.getElementById('box-jan').style.display = tipo === 'jan' ? 'flex' : 'none'; }
+        function sanitizeId(str) { return str.replace(/[^a-z0-9]/gi, '_').toLowerCase(); }
+
+        function syncFiltros(val) {
+            if(!val) return;
+            let elSetup = document.getElementById('setup_vend_filtro'); if(elSetup && elSetup.querySelector(`option[value="${val}"]`)) { elSetup.value = val; carregarMetasAtivas(); }
+            let pVal = val.replace("EQUIPE ", "");
+            let elLanc = document.getElementById('r_vend'); if(elLanc && elLanc.querySelector(`option[value="${pVal}"]`)) { elLanc.value = pVal; carregarResultados(); }
+            let elSess = document.getElementById('f_vend'); if(elSess && elSess.querySelector(`option[value="${pVal}"]`)) { elSess.value = pVal; carregarMarcosAtivos(); preencherPerformanceAtual(); }
+            carregarDashboardHolistico();
+        }
+
+        async function iniciarApp() {
+            document.getElementById('login-screen').style.display = 'none'; document.getElementById('app-container').style.display = 'block';
+            
+            let funcaoUser = currentUser.funcao || currentUser.perfil || "User";
+            currentUser.funcao = funcaoUser; 
+            
+            document.getElementById('user-display-name').innerText = currentUser.nome || currentUser.usuario; 
+            document.getElementById('user-display-role').innerText = funcaoUser;
+            document.getElementById('f_gest').value = currentUser.nome || currentUser.usuario;
+
+            let isLiderado = (funcaoUser === "Vendedor" || funcaoUser === "Colaborador" || funcaoUser === "User");
+            if (isLiderado) {
+                ['btn-tab-setup', 'btn-tab-lancamento', 'btn-tab-sessao', 'btn-tab-cadastro', 'btn-tab-catalogo'].forEach(id => { let e = document.getElementById(id); if(e) e.style.display = 'none'; });
+                ['tab-setup', 'tab-lancamento', 'tab-sessao', 'tab-cadastro', 'tab-catalogo'].forEach(id => { let e = document.getElementById(id); if(e) e.style.display = 'none'; });
+                document.getElementById('div-filtro-dash').style.display = 'none'; 
+            } else {
+                document.querySelectorAll('.gestor-only').forEach(e => e.style.display = 'block');
+                if (funcaoUser.toUpperCase() === 'ADMIN' || funcaoUser.toUpperCase() === 'DIRETOR' || funcaoUser.toUpperCase() === 'OWNER') {
+                    document.querySelectorAll('.admin-only').forEach(e => e.style.display = 'block');
+                }
+            }
+
+            carregarNomesUsuarios();
+
+            loader.show();
+            const res = await api('carregarDadosBase', { usuario: currentUser });
+            if(res.sucesso) {
+                listaCatalogoGlob = res.catalogo;
+                const optsInd = res.catalogo.map(c => `<option value="${c.indicador}">${c.indicador}</option>`).join('');
+                document.getElementById('m_ind').innerHTML = optsInd; document.getElementById('r_ind').innerHTML = optsInd; document.getElementById('f_ind').innerHTML = optsInd;
+
+                let opcoesDash = "";
+                if (isLiderado) {
+                    opcoesDash = `<option value="${currentUser.nome}">${currentUser.nome}</option>`;
+                    document.getElementById('dash_vend').innerHTML = opcoesDash;
+                    carregarDashboardHolistico();
+                } else {
+                    opcoesDash = res.entidadesOpts.map(o => `<option value="${o.val}">${o.label}</option>`).join('');
+                    let purasOpcoes = '<option value="">Selecione um colaborador...</option>' + res.entidades.map(v => `<option value="${v}">${v}</option>`).join(''); 
+                    document.getElementById('f_vend').innerHTML = purasOpcoes; document.getElementById('r_vend').innerHTML = purasOpcoes;
+                    
+                    const mAlvos = (['ADMIN','DIRETOR','OWNER'].includes(funcaoUser.toUpperCase()) ? `<option value="REDE">Toda a Rede</option><option value="TODOS">Todos os Colaboradores</option><option value="LOJAS TOTAL">Total das Lojas</option>` : '') + res.alvos.map(v => `<option value="${v}">${v}</option>`).join('');
+                    document.getElementById('m_alvo_text').innerHTML = mAlvos; document.getElementById('setup_vend_filtro').innerHTML = `<option value="">Ver Todas</option>` + opcoesDash;
+                    
+                    const selectVendDash = document.getElementById('dash_vend'); selectVendDash.innerHTML = '<option value="">Selecione Análise...</option>' + opcoesDash;
+                }
+            }
+            loader.hide();
+        }
+
+        async function registrarMeta() {
+            const idEdit = document.getElementById('m_id_edit').value; loader.show();
+            const tipo = document.querySelector('input[name="tipo_per"]:checked').value; let referencia = "";
+            if (tipo === 'mes') referencia = document.getElementById('m_mes').value; else if (tipo === 'tri') referencia = `${document.getElementById('m_tri_ano').value}-Q${document.getElementById('m_tri_q').value.replace('Q','')}`; else if (tipo === 'sem') referencia = `${document.getElementById('m_sem_ano').value}-S${document.getElementById('m_sem_s').value.replace('S','')}`; else if (tipo === 'anu') referencia = `${document.getElementById('m_anu_ano').value}-A`; else if (tipo === 'jan') { let d1 = document.getElementById('m_jan_inicio').value.replace(/-/g,''); let d2 = document.getElementById('m_jan_fim').value.replace(/-/g,''); referencia = `${d1}:${d2}`; }
+            let p = { alvoMeta: document.getElementById('m_alvo_text').value, indicador: document.getElementById('m_ind').value, valorAlvo: document.getElementById('m_alvo').value, referenciaPeriodo: referencia, usuarioLogado: currentUser.nome };
+            let r = idEdit ? await api('editarMeta', { ...p, idMeta: idEdit }) : await api('salvarMeta', p);
+            if(r.sucesso) { toast.show(r.msg); cancelarEdicaoMeta(); carregarMetasAtivas(); if(document.getElementById('dash_vend').value) carregarDashboardHolistico(); } else { toast.show("Erro: " + r.erro); }
+            loader.hide();
+        }
+
+        async function carregarMetasAtivas() {
+            const filtro = document.getElementById('setup_vend_filtro') ? document.getElementById('setup_vend_filtro').value : "";
+            const r = await api('listarMetasAtivas', { alvoBuscado: filtro });
+            if (r.sucesso) {
+                listaMetasAtivasEdit = r.metas;
+                document.getElementById('tb_metas_ativas').innerHTML = r.metas.map(m => `<tr class="border-b border-zinc-900 hover:bg-zinc-900/50"><td class="py-2 text-zinc-400">${m.periodo}</td><td class="gold-text uppercase font-bold truncate">${m.alvo}</td><td class="text-white truncate">${m.indicador}</td><td class="text-right text-zinc-100">${m.valor.toLocaleString('pt-BR', {minimumFractionDigits: 0, maximumFractionDigits: 2})}</td><td class="text-right"><button onclick="prepararEdicaoMeta('${m.id}')" class="text-blue-400 hover:text-blue-300">✏️</button> <button onclick="excluirMetaEx('${m.id}')" class="text-red-500 hover:text-red-400 ml-2" title="Remover Atribuição">✖️</button></td></tr>`).join('') || `<tr><td colspan="5" class="text-center py-4">Nenhuma meta atribuída.</td></tr>`;
+            }
+        }
+
+        function prepararEdicaoMeta(idMeta) {
+            const m = listaMetasAtivasEdit.find(meta => meta.id === idMeta); if(!m) return;
+            document.getElementById('m_id_edit').value = m.id; document.getElementById('setup-title').innerText = "Editar Meta"; document.getElementById('btn-save-meta').innerText = "Salvar Alterações"; document.getElementById('btn-cancel-edit').style.display = 'block'; document.getElementById('m_alvo_text').value = m.alvo; document.getElementById('m_ind').value = m.indicador; document.getElementById('m_alvo').value = m.valor.toLocaleString('pt-BR', {minimumFractionDigits: 0, maximumFractionDigits: 2});
+            if (m.periodo.includes(':')) { document.querySelector('input[name="tipo_per"][value="jan"]').checked = true; let pts=m.periodo.split(':'); document.getElementById('m_jan_inicio').value = pts[0].substring(0,4)+"-"+pts[0].substring(4,6)+"-"+pts[0].substring(6,8); document.getElementById('m_jan_fim').value = pts[1].substring(0,4)+"-"+pts[1].substring(4,6)+"-"+pts[1].substring(6,8); }
+            else if (m.periodo.includes('-A')) { document.querySelector('input[name="tipo_per"][value="anu"]').checked = true; document.getElementById('m_anu_ano').value = m.periodo.split('-A')[0]; }
+            else if (m.periodo.includes('-S')) { document.querySelector('input[name="tipo_per"][value="sem"]').checked = true; let pts=m.periodo.split('-S'); document.getElementById('m_sem_ano').value = pts[0]; document.getElementById('m_sem_s').value = "S"+pts[1]; }
+            else if (m.periodo.includes('-Q')) { document.querySelector('input[name="tipo_per"][value="tri"]').checked = true; let pts=m.periodo.split('-Q'); document.getElementById('m_tri_ano').value = pts[0]; document.getElementById('m_tri_q').value = "Q"+pts[1]; }
+            else { document.querySelector('input[name="tipo_per"][value="mes"]').checked = true; document.getElementById('m_mes').value = m.periodo; }
+            togglePeriodo();
+        }
+
+        function cancelarEdicaoMeta() { document.getElementById('m_id_edit').value = ""; document.getElementById('setup-title').innerText = "Atribuir Meta à Equipe"; document.getElementById('btn-save-meta').innerText = "Gravar"; document.getElementById('btn-cancel-edit').style.display = 'none'; document.getElementById('m_alvo').value = ""; }
+
+        async function registrarResultado() {
+            const idEdit = document.getElementById('r_id_edit').value; loader.show();
+            let p = { colaborador: document.getElementById('r_vend').value, indicador: document.getElementById('r_ind').value, data: document.getElementById('r_data').value, valor: document.getElementById('r_valor').value };
+            let r = idEdit ? await api('editarResultado', { ...p, idResultado: idEdit }) : await api('salvarResultadoDiario', p); 
+            if(r.sucesso) { toast.show(r.msg); cancelarEdicaoResultado(); carregarResultados(); if(document.getElementById('dash_vend').value.includes(p.colaborador)) carregarDashboardHolistico(); } else { toast.show("Erro: " + r.erro); }
+            loader.hide();
+        }
+
+        async function carregarResultados() {
+            const colab = document.getElementById('r_vend').value; if(!colab) { document.getElementById('tb_resultados_ativos').innerHTML = `<tr><td colspan="5" class="text-center py-4 text-zinc-600">Selecione um colaborador acima.</td></tr>`; return; }
+            const r = await api('listarResultados', { colaborador: colab });
+            if (r.sucesso) {
+                listaResultadosEdit = r.resultados;
+                document.getElementById('tb_resultados_ativos').innerHTML = r.resultados.map(m => `<tr class="border-b border-zinc-900 hover:bg-zinc-900/50"><td class="py-2 text-zinc-400">${m.data}</td><td class="text-white truncate">${m.colaborador}</td><td class="text-zinc-300">${m.indicador}</td><td class="text-right text-yellow-500 font-bold">${m.valor.toLocaleString('pt-BR', {minimumFractionDigits: 0, maximumFractionDigits: 2})}</td><td class="text-right"><button onclick="prepararEdicaoResultado('${m.id}')" class="text-blue-400 hover:text-blue-300">✏️</button></td></tr>`).join('') || `<tr><td colspan="5" class="text-center py-4">Nenhum resultado lançado.</td></tr>`;
+            }
+        }
+
+        function prepararEdicaoResultado(idRes) {
+            const m = listaResultadosEdit.find(x => x.id === idRes); if(!m) return;
+            document.getElementById('r_id_edit').value = m.id; document.getElementById('lancamento-title').innerText = "Editar Lançamento"; document.getElementById('btn-save-resultado').innerText = "Salvar Alteração"; document.getElementById('btn-cancel-resultado').style.display = 'block';
+            try { let d = new Date(m.dataRaw); document.getElementById('r_data').value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, '0') + "-" + String(d.getDate()).padStart(2, '0'); } catch(e) {}
+            document.getElementById('r_vend').value = m.colaborador; document.getElementById('r_ind').value = m.indicador; document.getElementById('r_valor').value = m.valor.toLocaleString('pt-BR', {minimumFractionDigits: 0, maximumFractionDigits: 2}); 
+        }
+
+        function cancelarEdicaoResultado() { document.getElementById('r_id_edit').value = ""; document.getElementById('lancamento-title').innerText = "Registrar Lançamento Diário"; document.getElementById('btn-save-resultado').innerText = "Gravar"; document.getElementById('btn-cancel-resultado').style.display = 'none'; document.getElementById('r_valor').value = ""; }
+
+        function preencherPerformanceAtual() {
+            const colab = document.getElementById('f_vend').value; const ind = document.getElementById('f_ind').value; if(!colab || !ind) return;
+            if (document.getElementById('dash_vend').value === colab && ultimoResumoPerformance.length > 0) { let met = ultimoResumoPerformance.find(r => r.indicador === ind); if (met) document.getElementById('f_perf_atual').value = met.realizado.toLocaleString('pt-BR', {maximumFractionDigits: 2}); }
+        }
+
+        async function registrarMarco() {
+            const idEdit = document.getElementById('f_id_edit').value; loader.show();
+            let p = { colaborador: document.getElementById('f_vend').value, gestor: document.getElementById('f_gest').value, dataSessao: document.getElementById('f_data').value, indicador: document.getElementById('f_ind').value, perfAtual: document.getElementById('f_perf_atual').value, desempenhoDesejado: document.getElementById('f_desemp_desejado').value, prazo: document.getElementById('f_prazo_marco').value, diagnostico: document.getElementById('f_diag').value, acao: document.getElementById('f_acao').value, usuarioLogado: currentUser.nome };
+            let r = idEdit ? await api('editarMarco', { ...p, idMarco: idEdit }) : await api('salvarMarco', p);
+            if(r.sucesso) { toast.show(r.msg); cancelarEdicaoMarco(); carregarMarcosAtivos(); if(document.getElementById('dash_vend').value === p.colaborador) carregarDashboardHolistico(); } else { toast.show("Erro: " + r.erro); }
+            loader.hide();
+        }
+
+        async function carregarMarcosAtivos(colabFixo) {
+            const colab = colabFixo || document.getElementById('f_vend').value; if(!colab) { document.getElementById('tb_marcos_ativos').innerHTML = `<tr><td colspan="6" class="text-center py-4 text-zinc-600">Selecione um colaborador no filtro acima.</td></tr>`; return; }
+            const r = await api('listarMarcos', { colaborador: colab });
+            if (r.sucesso) {
+                listaMarcosAtivosEdit = r.marcos; let isLiderado = (currentUser.funcao === 'Vendedor' || currentUser.funcao === 'Colaborador' || currentUser.funcao === 'User');
+                document.getElementById('tb_marcos_ativos').innerHTML = r.marcos.map(m => `<tr class="border-b border-zinc-900 hover:bg-zinc-900/50"><td class="py-2 text-zinc-400">${m.data}</td><td class="text-white truncate max-w-[80px]">${m.indicador}</td><td class="text-zinc-400 truncate max-w-[100px]">${m.diagnostico || '-'}</td><td class="text-zinc-300 truncate max-w-[150px]">${m.acao}</td><td class="text-yellow-500">${m.prazo}</td>${!isLiderado ? `<td class="text-right"><button onclick="prepararEdicaoMarco('${m.id}')" class="text-blue-400 hover:text-blue-300">✏️</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="6" class="text-center py-4">Nenhum marco cadastrado.</td></tr>`;
+            }
+        }
+
+        function prepararEdicaoMarco(idMarco) {
+            const m = listaMarcosAtivosEdit.find(x => x.id === idMarco); if(!m) return;
+            document.getElementById('f_id_edit').value = m.id; document.getElementById('marco-title').innerText = "Editar Marco"; document.getElementById('btn-save-marco').innerText = "Salvar Alterações"; document.getElementById('btn-cancel-marco').style.display = 'block';
+            try { let d = new Date(m.dataRaw); document.getElementById('f_data').value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, '0') + "-" + String(d.getDate()).padStart(2, '0'); } catch(e) {}
+            document.getElementById('f_ind').value = m.indicador; document.getElementById('f_perf_atual').value = (m.perfAtual !== undefined && m.perfAtual !== null) ? Number(m.perfAtual).toLocaleString('pt-BR') : ''; document.getElementById('f_desemp_desejado').value = (m.desempenhoDesejado !== undefined && m.desempenhoDesejado !== null) ? Number(m.desempenhoDesejado).toLocaleString('pt-BR') : '';
+            try { let p = new Date(m.prazoRaw); document.getElementById('f_prazo_marco').value = p.getFullYear() + "-" + String(p.getMonth() + 1).padStart(2, '0') + "-" + String(p.getDate()).padStart(2, '0'); } catch(e) {}
+            document.getElementById('f_diag').value = m.diagnostico || ""; document.getElementById('f_acao').value = m.acao || "";
+        }
+
+        function cancelarEdicaoMarco() { document.getElementById('f_id_edit').value = ""; document.getElementById('marco-title').innerText = "Adicionar ou Editar Marco"; document.getElementById('btn-save-marco').innerText = "Criar Marco"; document.getElementById('btn-cancel-marco').style.display = 'none'; document.getElementById('f_diag').value = ""; document.getElementById('f_acao').value = ""; document.getElementById('f_perf_atual').value = ""; document.getElementById('f_desemp_desejado').value = ""; document.getElementById('f_prazo_marco').value = ""; }
+
+        let sessaoCriadorCorrente = ""; 
+        async function carregarAcompanhamento(colabForcado = null) {
+            const colab = colabForcado || document.getElementById('dash_vend').value; if(!colab) return;
+            let r = await api('listarAcompanhamento', { colaborador: colab });
+            if (r.sucesso) {
+                acompanhamentosGerais = r.acompanhamentos || [];
+                document.getElementById('tb_acompanhamento').innerHTML = acompanhamentosGerais.map(f => {
+                    let stHtml = f.status === 'Concluído' ? '<span class="text-green-500 font-bold">OK</span>' : '<button class="btn-outline">Detalhes</button>';
+                    let opClass = f.status === 'Concluído' ? 'opacity-50' : '';
+                    return `<tr class="border-b border-zinc-900 hover:bg-zinc-900/50 transition text-[10px] ${opClass}"><td class="py-3 text-zinc-400">${f.prazo}</td><td class="gold-text font-bold uppercase truncate">${f.colaborador}</td><td class="text-zinc-300 truncate">${f.indicador}</td><td class="pr-4"><div class="flex justify-between text-[8px] mb-0.5"><span>Tarefas</span> <span>${f.execucao}%</span></div><div class="w-full bg-zinc-800 h-1.5 rounded"><div class="bg-green-500 h-full rounded transition-all" style="width: ${f.execucao}%"></div></div></td><td class="text-right" onclick="abrirModalTarefas('${f.id}')">${stHtml}</td></tr>`
+                }).join('') || `<tr><td colspan="5" class="text-center py-4 text-zinc-600">Nenhum plano de ação em aberto.</td></tr>`;
+            }
+        }
+
+        function abrirModalTarefas(idSessao) {
+            const sessao = acompanhamentosGerais.find(a => a.id === idSessao); if(!sessao) return;
+            sessaoCriadorCorrente = sessao.criadorSessao;
+            document.getElementById('mod_id_sessao').value = sessao.id; document.getElementById('mod_perf_atual').innerText = (sessao.perfAtual || 0).toLocaleString('pt-BR', {maximumFractionDigits: 1}); document.getElementById('mod_perf_alvo').innerText = (sessao.desempDesejado || 0).toLocaleString('pt-BR', {maximumFractionDigits: 1}); document.getElementById('mod_prazo_txt').innerText = sessao.prazo || 'N/D';
+            document.getElementById('mod_status_marco').innerText = sessao.status; document.getElementById('mod_status_marco').className = sessao.status === 'Concluído' ? 'text-[10px] uppercase font-bold px-2 py-0.5 bg-green-900 text-green-400 rounded inline-block mt-1' : 'text-[10px] uppercase font-bold px-2 py-0.5 bg-zinc-800 text-yellow-500 rounded inline-block mt-1';
+            document.getElementById('mod_diag').innerHTML = `<strong class='text-zinc-500 uppercase text-[9px]'>Diagnóstico:</strong><br>${sessao.diagnostico || '...'}`; document.getElementById('mod_acao').innerHTML = `<strong class='text-zinc-500 uppercase text-[9px]'>Ação Base:</strong><br>${sessao.acao_macro || '...'}`;
+            let opçõesResp = `<option value="${currentUser.nome}">${currentUser.nome} (Você)</option>`; if (currentUser.nome !== sessao.colaborador) opçõesResp += `<option value="${sessao.colaborador}">${sessao.colaborador} (Colaborador)</option>`; document.getElementById('mod_novo_resp').innerHTML = opçõesResp;
+            if (sessao.prazoRaw) { try { let prD = new Date(sessao.prazoRaw); document.getElementById('mod_novo_prazo').max = prD.getFullYear() + "-" + String(prD.getMonth() + 1).padStart(2, '0') + "-" + String(prD.getDate()).padStart(2, '0'); } catch(e) {} }
+            atualizarListaTarefasModal(sessao.tarefas || []); document.getElementById('mod_historico_log').innerText = sessao.log || "Nenhum feedback registrado no diário.";
+            let isLiderado = (currentUser.funcao === 'Vendedor' || currentUser.funcao === 'Colaborador' || currentUser.funcao === 'User'); let canEdit = sessao.status !== 'Concluído' && !isLiderado;
+            document.getElementById('box-add-tarefa').style.display = canEdit ? 'block' : 'none'; document.getElementById('box-add-evolucao').style.display = canEdit ? 'block' : 'none'; document.getElementById('box-encerrar-marco').style.display = canEdit ? 'block' : 'none';
+            switchModalTab('tarefas'); document.getElementById('overlay-tarefas').style.display = 'block'; document.getElementById('modal-tarefas').classList.add('open');
+        }
+
+        function fecharModalTarefas() { document.getElementById('overlay-tarefas').style.display = 'none'; document.getElementById('modal-tarefas').classList.remove('open'); }
+
+        function atualizarListaTarefasModal(tarefas) {
+            let isAdminOrDiretor = (currentUser.funcao === 'Admin' || currentUser.funcao === 'Diretor' || currentUser.funcao === 'Owner'); let isCriador = (currentUser.nome === sessaoCriadorCorrente || isAdminOrDiretor);
+            document.getElementById('mod_lista_tarefas').innerHTML = tarefas.map(t => {
+                let actBtn = ''; let isResponsavel = (currentUser.nome === t.resp); let idT = t.idTarefa || t.id;
+                if (t.status === 'Pendente') {
+                    if (isCriador) { actBtn = `<button onclick="mudarStatusTarefaEx('${idT}', 'Concluído')" class="btn-outline !bg-zinc-700 hover:!bg-green-600 !text-white !py-1">✔ Concluir</button>`; } 
+                    else if (isResponsavel) { actBtn = `<button onclick="mudarStatusTarefaEx('${idT}', 'Aguardando Validação')" class="btn-outline !bg-zinc-700 hover:!bg-blue-600 !text-white !py-1">✔ Feito</button>`; }
+                    else { actBtn = `<span class="text-yellow-500 text-[9px] font-bold">Pendente</span>`; }
+                } else if (t.status === 'Aguardando Validação') {
+                    if (isCriador) { actBtn = `<button onclick="mudarStatusTarefaEx('${idT}', 'Concluído')" class="btn-outline !bg-green-700 hover:!bg-green-600 !text-white !py-1 mr-1">✔ Aprovar</button><button onclick="mudarStatusTarefaEx('${idT}', 'Pendente')" class="btn-outline !bg-red-700 hover:!bg-red-600 !text-white !py-1">✖ Reprovar</button>`; } 
+                    else { actBtn = `<span class="text-blue-400 text-[9px] font-bold">⏳ Em Análise</span>`; }
+                } else { actBtn = `<span class="text-green-500 text-[9px] font-bold">✔ OK</span>`; if (isCriador) actBtn += ` <button onclick="mudarStatusTarefaEx('${idT}', 'Pendente')" class="btn-outline !bg-yellow-700 hover:!bg-yellow-600 !text-white !py-0.5 !px-1 ml-2 text-[8px]">Revisar</button>`; }
+                return `<div class="bg-zinc-900 p-3 rounded border border-zinc-800 flex justify-between items-center gap-3"><div class="text-[11px] flex-grow"><p class="text-white">${t.desc || t.descricao}</p><p class="text-[9px] text-zinc-500">Resp: ${t.resp || t.responsavel} | Prazo: ${t.prazo}</p></div><div class="flex-shrink-0">${actBtn}</div></div>`;
+            }).join('') || `<p class="text-xs text-zinc-600">Nenhuma tarefa desdobrada.</p>`;
+        }
+
+        async function salvarNovaTarefa() {
+            const p = { idSessao: document.getElementById('mod_id_sessao').value, descricao: document.getElementById('mod_nova_desc').value, responsavel: document.getElementById('mod_novo_resp').value, prazo: document.getElementById('mod_novo_prazo').value };
+            if(!p.descricao) return toast.show("Insira descrição.");
+            loader.show(); let r = await api('adicionarTarefa', p); loader.hide();
+            if(r.sucesso) { document.getElementById('mod_nova_desc').value = ""; document.getElementById('mod_novo_prazo').value = ""; toast.show(r.msg); await carregarAcompanhamento(document.getElementById('dash_vend').value); abrirModalTarefas(p.idSessao); }
+            else { toast.show("Erro: " + r.erro); }
+        }
+
+        async function mudarStatusTarefaEx(idTarefa, novoStatus) { loader.show(); let r = await api('mudarStatusTarefa', { idTarefa: idTarefa, status: novoStatus }); if(r.sucesso) { await carregarAcompanhamento(document.getElementById('dash_vend').value); abrirModalTarefas(document.getElementById('mod_id_sessao').value); } loader.hide(); }
+
+        async function salvarEvolucaoMarco() {
+            const texto = document.getElementById('mod_novo_log').value; if(!texto) return toast.show("Insira o feedback no diário.");
+            loader.show(); const p = { idMarco: document.getElementById('mod_id_sessao').value, textoLog: texto, usuarioLogado: currentUser.nome }; let r = await api('adicionarEvolucaoMarco', p);
+            if(r.sucesso) { document.getElementById('mod_novo_log').value = ""; await carregarAcompanhamento(document.getElementById('dash_vend').value); abrirModalTarefas(p.idMarco); } else { toast.show(r.erro); }
+            loader.hide();
+        }
+
+        async function encerrarMarco() {
+            if(!confirm("Encerrar o ciclo indica que o prazo expirou ou o resultado foi alcançado. Confirma?")) return;
+            loader.show(); const p = { idMarco: document.getElementById('mod_id_sessao').value, usuarioLogado: currentUser.nome }; let r = await api('encerrarMarco', p);
+            if(r.sucesso) { toast.show(r.msg); await carregarAcompanhamento(document.getElementById('dash_vend').value); fecharModalTarefas(); }
+            loader.hide();
+        }
+
+        async function carregarDashboardHolistico() {
+            const colab = document.getElementById('dash_vend').value;
+            if (!colab) { document.getElementById('dash-resumo-perf').innerHTML = '<p class="text-center py-6 text-zinc-600">Selecione uma análise no topo.</p>'; document.getElementById('container-graficos-holistic').innerHTML = ''; document.getElementById('drilldown-equipe').classList.add('hidden'); return; }
+            loader.show(); carregarAcompanhamento(colab);
+            const res = await api('getResumoPerformanceVendedor', { vendedor: colab }); 
+            if (res.sucesso) {
+                ultimoResumoPerformance = res.resumo;
+                let resumoParaExibir = res.resumo; if (currentUser.funcao.toUpperCase() === 'GESTOR') { resumoParaExibir = resumoParaExibir.filter(r => r.realizado > 0); }
+                document.getElementById('dash-resumo-perf').innerHTML = resumoParaExibir.map(r => {
+                    let colorClass = r.calculo === 'Limite' ? (r.atingimento <= 100 ? 'text-green-400' : 'text-red-400') : (r.atingimento < 80 ? 'text-red-400' : (r.atingimento < 100 ? 'text-yellow-400' : 'text-green-400'));
+                    let barColor = r.calculo === 'Limite' ? (r.atingimento <= 100 ? 'bg-green-500' : 'bg-red-500') : 'bg-green-500';
+                    let projHtml = r.calculo === 'Acumulado' ? `<p class="text-[9px] text-purple-400 mt-1 border-t border-zinc-800 pt-1 text-center font-bold">Projeção: ${r.unidade} ${r.projecao.toLocaleString('pt-BR', {maximumFractionDigits: 0})}</p>` : '';
+                    return `<div class="bg-black/30 p-2.5 rounded border border-zinc-800"><div class="flex justify-between items-center mb-1.5"><h4 class="text-white uppercase font-bold text-[10px] truncate">${r.indicador}</h4><span class="text-[9px] text-zinc-600 px-1.5 py-0.5 rounded bg-zinc-900">${r.calculo}</span></div><div class="grid grid-cols-2 gap-2 text-[10px] mb-2"><p class="text-zinc-500">Apurado: <strong class="text-white">${r.unidade} ${r.realizado.toLocaleString('pt-BR', {minimumFractionDigits: 0, maximumFractionDigits: 2})}</strong></p><p class="text-zinc-500">Alvo: <strong class="text-white">${r.unidade} ${r.meta.toLocaleString('pt-BR', {minimumFractionDigits: 0, maximumFractionDigits: 2})}</strong></p></div><div class="flex justify-between items-center gap-3"><div class="flex-grow"><p class="text-[9px] text-zinc-400 mb-0.5">${r.calculo==='Limite' ? '% Consumo' : '% Evolução'}</p><div class="w-full bg-zinc-800 h-1.5 rounded"><div class="${barColor} h-full rounded transition-all" style="width: ${Math.min(r.atingimento,100)}%"></div></div></div><div class="text-right flex-shrink-0"><p class="text-xl font-bold ${colorClass}">${r.atingimento}%</p></div></div><p class="text-[8px] text-zinc-600 mt-1.5 border-t border-zinc-800 pt-1.5">vs Média Global: <strong class="${r.compMedia >= 100 ? 'text-green-500' : 'text-zinc-500'}">${r.compMedia}%</strong></p>${projHtml}</div>`
+                }).join('') || `<p class="text-center py-6 text-zinc-600 text-xs">Aguardando apurações diárias no período.</p>`;
+
+                if (res.drilldown && res.drilldown.length > 0) {
+                    document.getElementById('drilldown-equipe').classList.remove('hidden');
+                    document.getElementById('tb-drilldown').innerHTML = res.drilldown.map(l => {
+                        let kpisHtml = l.kpis.map(k => { let color = k.calculo === 'Limite' ? (k.atingimento <= 100 ? 'text-green-400' : 'text-red-400') : (k.atingimento < 80 ? 'text-red-400' : (k.atingimento < 100 ? 'text-yellow-400' : 'text-green-400')); return `<div class="bg-black/40 p-2 rounded border border-zinc-800 min-w-[130px] flex-1 md:flex-none"><p class="text-[9px] text-zinc-500 uppercase truncate mb-1">${k.indicador}</p><p class="text-xs font-bold text-white">${k.realizado.toLocaleString('pt-BR', {minimumFractionDigits: 0, maximumFractionDigits:2})} <span class="${color} text-[9px] ml-1">(${k.atingimento}%)</span></p></div>`; }).join('');
+                        return `<div class="mb-4 pb-4 border-b border-zinc-800/50 last:border-0 last:mb-0 last:pb-0"><h4 class="text-[10px] gold-text font-bold uppercase mb-2">🧑‍💼 ${l.nome}</h4><div class="flex gap-2 flex-wrap">${kpisHtml}</div></div>`;
+                    }).join('');
+                } else { document.getElementById('drilldown-equipe').classList.add('hidden'); }
+
+                const containerGraficos = document.getElementById('container-graficos-holistic'); containerGraficos.innerHTML = '';
+                Object.values(mapaGraficosInstancias).forEach(instancia => instancia.destroy()); mapaGraficosInstancias = {}; mapaDadosGraficos = {};
+                if (resumoParaExibir.length === 0) { containerGraficos.innerHTML = '<div class="card md:col-span-2 text-center text-zinc-700 py-10">Sem histórico apurado neste período.</div>'; loader.hide(); return; }
+
+                resumoParaExibir.forEach((meta, index) => {
+                    const safeId = sanitizeId(meta.indicador); const canvasId = `chart_${safeId}_${index}`; const loadingId = `loading_${safeId}_${index}`;
+                    containerGraficos.innerHTML += `<div class="card h-[320px] flex flex-col !p-4 relative"><div id="${loadingId}" class="absolute inset-0 bg-black/50 flex justify-center items-center z-10 rounded-lg"><div class="spinner !w-6 !h-6"></div></div><div class="flex justify-between items-center mb-2 pb-1 border-b border-zinc-800"><h4 class="text-xs gold-text uppercase font-bold tracking-widest truncate max-w-[80%]">${meta.indicador}</h4><button onclick="abrirGraficoExpandido('${meta.indicador}')" class="text-zinc-500 hover:text-white text-lg leading-none">⛶</button></div><div class="flex-grow relative overflow-x-auto min-h-[160px] w-full"><div id="container_${canvasId}" style="min-width: 100%; height: 100%; position: relative;"><canvas id="${canvasId}"></canvas></div></div><div id="tabela_marcos_${canvasId}" class="mt-4 border-t border-zinc-800 pt-2 hidden overflow-y-auto max-h-[70px]"></div></div>`;
+                    setTimeout(async () => {
+                        try {
+                            const resEvol = await api('getMotorEvolucao', { vendedor: colab, indicador: meta.indicador, tipoCalculo: meta.calculo });
+                            const loaderSpec = document.getElementById(loadingId); if(loaderSpec) loaderSpec.style.display = 'none';
+                            if(resEvol.sucesso && resEvol.labels && resEvol.labels.length > 0) {
+                                mapaDadosGraficos[meta.indicador] = resEvol; 
+                                document.getElementById(`container_${canvasId}`).style.minWidth = Math.max(100, resEvol.labels.length * 40) + 'px';
+                                renderizarGraficoEvolucaoIndividual(canvasId, meta.indicador, resEvol);
+                                if(resEvol.marcos && resEvol.marcos.length > 0) {
+                                    const marcosHtml = resEvol.marcos.map(m => `<tr class="border-b border-zinc-800/50"><td class="py-1.5 w-12 text-zinc-500">${m.x}</td><td class="py-1.5 text-zinc-300"><span class="gold-text font-bold mr-1">${m.labelMarco}:</span>${m.acao}</td></tr>`).join('');
+                                    const tblContainer = document.getElementById(`tabela_marcos_${canvasId}`); tblContainer.innerHTML = `<table class="w-full text-left text-[9px]"><tbody>${marcosHtml}</tbody></table>`; tblContainer.classList.remove('hidden');
+                                }
+                            } else { document.getElementById(canvasId).parentElement.parentElement.innerHTML = '<div class="flex justify-center items-center h-full text-zinc-700 text-[10px]">Aguardando apurações.</div>'; }
+                        } catch(e) { const loaderSpec = document.getElementById(loadingId); if (loaderSpec) loaderSpec.style.display = 'none'; }
+                    }, 50);
+                });
+            } else { toast.show("Erro ao carregar análise."); }
+            loader.hide();
+        }
+
+        function renderizarGraficoEvolucaoIndividual(canvasId, indicador, res) {
+            const elCanvas = document.getElementById(canvasId); if(!elCanvas) return; const ctx = elCanvas.getContext('2d');
+            const marcosFormatados = res.marcos ? res.marcos.map(m => ({ x: m.x, y: m.y, acao: m.acao, diagn: m.diagnostico, labelMarco: m.labelMarco })) : [];
+            let datasets = [
+                { type: 'line', showLine: false, label: 'Atividades Marco', data: marcosFormatados, backgroundColor: '#FFD700', borderColor: '#000', borderWidth: 2, pointRadius: 7, pointHoverRadius: 9, order: 1 },
+                { type: 'line', label: `Apurado`, data: res.resultados, borderColor: '#FFD700', backgroundColor: 'rgba(255, 215, 0, 0.1)', borderWidth: 2, fill: true, tension: 0.3, order: 2, pointRadius: 3 },
+                { type: 'line', label: `Média Global`, data: res.curvaMedia, borderColor: '#4CAF50', borderDash: [2, 2], borderWidth: 1.5, fill: false, pointRadius: 0, order: 3 },
+                { type: 'line', label: `Alvo`, data: res.linhaMeta, borderColor: '#555', borderDash: [4, 4], borderWidth: 1.5, fill: false, pointRadius: 0, order: 4 }
+            ];
+            if(res.curvaProjecao) datasets.push({ type: 'line', label: `Projeção`, data: res.curvaProjecao, borderColor: '#9d4edd', borderDash: [5, 5], borderWidth: 2, fill: false, pointRadius: 4, pointBackgroundColor: '#9d4edd', order: 5 });
+            mapaGraficosInstancias[canvasId] = new Chart(ctx, { type: 'line', data: { labels: res.labels, datasets: datasets }, options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: { backgroundColor: '#1E1E1E', titleColor: '#FFD700', bodyColor: '#FFF', borderColor: '#444', borderWidth: 1, padding: 8, textFont: {size: 10}, callbacks: { label: function(ctx) { if (ctx.dataset.label === 'Atividades Marco') { const m = ctx.raw; return [`📌 ${m.labelMarco}`]; } return `${ctx.dataset.label}: ${ctx.parsed.y.toLocaleString('pt-BR', {minimumFractionDigits: 0, maximumFractionDigits: 2})}`; } } } }, scales: { x: { ticks: { color: '#666', font: {size: 9} }, grid: { color: '#222' } }, y: { ticks: { color: '#666', font: {size: 9} }, grid: { color: '#222' } } } } });
+        }
+
+        function abrirGraficoExpandido(indicador) {
+            const res = mapaDadosGraficos[indicador]; if(!res) return;
+            document.getElementById('titulo-grafico-expandido').innerText = "Análise Detalhada: " + indicador; document.getElementById('overlay-grafico').style.display = 'block'; document.getElementById('modal-grafico').classList.remove('hidden'); document.getElementById('modal-grafico').classList.add('flex');
+            const ctx = document.getElementById('canvas-expandido').getContext('2d'); if(graficoExpandidoInstancia) graficoExpandidoInstancia.destroy();
+            const marcosFormatados = res.marcos ? res.marcos.map(m => ({ x: m.x, y: m.y, acao: m.acao, diagn: m.diagnostico, labelMarco: m.labelMarco })) : [];
+            let datasets = [
+                { type: 'line', showLine: false, label: 'Atividades Marco', data: marcosFormatados, backgroundColor: '#FFD700', borderColor: '#000', borderWidth: 2.5, pointRadius: 10, pointHoverRadius: 12, order: 1 },
+                { type: 'line', label: `Apurado`, data: res.resultados, borderColor: '#FFD700', backgroundColor: 'rgba(255, 215, 0, 0.1)', borderWidth: 2.5, fill: true, tension: 0.3, order: 2, pointRadius: 5 },
+                { type: 'line', label: `Média Global`, data: res.curvaMedia, borderColor: '#4CAF50', borderDash: [2, 2], borderWidth: 2.5, fill: false, pointRadius: 0, order: 3 },
+                { type: 'line', label: `Alvo`, data: res.linhaMeta, borderColor: '#555', borderDash: [4, 4], borderWidth: 2.5, fill: false, pointRadius: 0, order: 4 }
+            ];
+            if(res.curvaProjecao) datasets.push({ type: 'line', label: `Projeção`, data: res.curvaProjecao, borderColor: '#9d4edd', borderDash: [5, 5], borderWidth: 3, fill: false, pointRadius: 6, pointBackgroundColor: '#9d4edd', order: 5 });
+            document.getElementById('modal-grafico-container').style.minWidth = Math.max(800, res.labels.length * 50) + 'px';
+            graficoExpandidoInstancia = new Chart(ctx, { type: 'line', data: { labels: res.labels, datasets: datasets }, options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: true, labels: { color: '#F5F5F5', font: { family: 'Poppins', size: 12 } } }, tooltip: { backgroundColor: '#1E1E1E', titleColor: '#FFD700', bodyColor: '#FFF', borderColor: '#444', borderWidth: 1, padding: 12, textFont: {size: 12}, callbacks: { label: function(ctx) { if (ctx.dataset.label === 'Atividades Marco') { const m = ctx.raw; return [`📌 ${m.labelMarco}: ${m.acao}`]; } return `${ctx.dataset.label}: ${ctx.parsed.y.toLocaleString('pt-BR', {minimumFractionDigits: 0, maximumFractionDigits: 2})}`; } } } }, scales: { x: { ticks: { color: '#999', font: {size: 11} }, grid: { color: '#333' } }, y: { ticks: { color: '#999', font: {size: 11} }, grid: { color: '#333' } } } } });
+        }
+        function fecharGraficoExpandido() { document.getElementById('overlay-grafico').style.display = 'none'; document.getElementById('modal-grafico').classList.remove('flex'); document.getElementById('modal-grafico').classList.add('hidden'); }
+
+        async function carregarNomesUsuarios() {
+            const r = await api('listarNomesUsuarios', {});
+            if (r.sucesso) { listaUsuariosNomes = r.nomes || []; const datalist = document.getElementById('lista_nomes_cad'); if(datalist) datalist.innerHTML = listaUsuariosNomes.map(u => `<option value="${u.nome}">`).join(''); }
+        }
+
+        async function carregarCadastros() {
+            loader.show(); const r = await api('listarCadastros', {}); loader.hide();
+            if (r.sucesso) {
+                cadastrosGlobais = r.cadastros || []; 
+                const filtroNome = document.getElementById('filtro_cadastro').value.toLowerCase(); const filtroStatus = document.getElementById('filtro_status').value;
+                let cadastrosList = [...cadastrosGlobais];
+                if (filtroNome) cadastrosList = cadastrosList.filter(c => c.nome.toLowerCase().includes(filtroNome));
+                if (filtroStatus) cadastrosList = cadastrosList.filter(c => c.status === filtroStatus);
+
+                document.getElementById('tb_cadastros').innerHTML = cadastrosList.map(c => {
+                    let btnStatus = c.status === 'Ativo' ? `<button onclick="mudarStatusCadastroEx('${c.id}', 'Inativo')" class="text-red-500 hover:text-red-400 mr-2" title="Inativar Usuário">✖️</button>` : `<button onclick="mudarStatusCadastroEx('${c.id}', 'Ativo')" class="text-green-500 hover:text-green-400 mr-2" title="Reativar Usuário">✔️</button>`;
+                    return `<tr class="border-b border-zinc-900 hover:bg-zinc-900/50"><td class="py-2 px-2 text-white">${c.nome}</td><td class="py-2 px-2 text-zinc-300">${c.loja}</td><td class="py-2 px-2 text-zinc-300">${c.gestor || '-'}</td><td class="py-2 px-2 text-zinc-400 font-mono gold-text">${c.login || '-'}</td><td class="py-2 px-2 text-zinc-400">${c.funcao || '-'}</td><td class="py-2 px-2 text-center"><span class="px-2 py-1 rounded text-[9px] font-bold ${c.sistema === 'SIM' ? 'bg-green-900 text-green-400' : 'bg-zinc-800 text-zinc-400'}">${c.sistema === 'SIM' ? 'HUB' : 'LOCAL'}</span></td><td class="py-2 px-2 text-center"><span class="px-2 py-1 rounded text-[9px] font-bold ${c.status === 'Ativo' ? 'bg-blue-900 text-blue-400' : 'bg-red-900 text-red-400'}">${c.status}</span></td><td class="py-2 px-2 text-center"><button onclick="prepararEdicaoCadastro('${c.id}')" class="text-yellow-500 hover:text-yellow-400 mr-3" title="Editar Usuário">✏️</button>${btnStatus}</td></tr>`;
+                }).join('') || '<tr><td colspan="8" class="text-center py-4 text-zinc-600">Nenhum cadastro encontrado.</td></tr>';
+            } else { toast.show("Erro: " + r.erro); }
+        }
+
+        function abrirModalCadastro() {
+            document.getElementById('cad_id').value = ""; document.getElementById('titulo-cadastro').innerText = "Novo Cadastro Local";
+            document.getElementById('cad_nome').value = ""; document.getElementById('cad_loja').value = ""; document.getElementById('cad_gestor').value = "";
+            document.getElementById('cad_funcao').value = "User"; document.getElementById('cad_token_novo').value = "";
+            document.getElementById('cad_token_display').innerText = "- Automático -";
+
+            let optionsGestor = [];
+            if (currentUser.funcao.toUpperCase() === 'ADMIN' || currentUser.funcao.toUpperCase() === 'DIRETOR' || currentUser.funcao.toUpperCase() === 'OWNER') {
+                optionsGestor = listaUsuariosNomes.filter(u => ['GESTOR', 'ADMIN', 'DIRETOR', 'OWNER'].includes(u.funcao.toUpperCase()));
+            } else {
+                let subGestores = cadastrosGlobais.filter(x => x.funcao.toUpperCase() === 'GESTOR').map(x => x.nome);
+                optionsGestor = listaUsuariosNomes.filter(u => u.nome === currentUser.nome || subGestores.includes(u.nome));
+            }
+            document.getElementById('cad_gestor').innerHTML = '<option value="">Nenhum / Selecione...</option>' + optionsGestor.map(u => `<option value="${u.nome}">${u.nome}</option>`).join('');
+
+            document.getElementById('overlay-cadastro').style.display = 'block'; document.getElementById('modal-cadastro').classList.remove('hidden');
+        }
+
+        function fecharModalCadastro() { document.getElementById('overlay-cadastro').style.display = 'none'; document.getElementById('modal-cadastro').classList.add('hidden'); }
+
+        function gerarNovoToken() {
+            if(!confirm("Gerar um novo token invalidará o acesso atual deste vendedor. Continuar?")) return;
+            const novoToken = Math.random().toString(36).substring(2, 7).toUpperCase();
+            document.getElementById('cad_token_display').innerText = novoToken; document.getElementById('cad_token_novo').value = novoToken;
+        }
+
+        async function salvarCadastro() {
+            const nome = document.getElementById('cad_nome').value.trim(); const loja = document.getElementById('cad_loja').value.trim(); const gestor = document.getElementById('cad_gestor').value.trim();
+            const funcao = document.getElementById('cad_funcao').value.trim(); const id = document.getElementById('cad_id').value.trim();
+            const novoToken = document.getElementById('cad_token_novo').value.trim();
+            
+            if (!nome || !loja) return toast.show("Preencha Nome e Loja.");
+            if (!gestor) return toast.show("Gestor Direto é obrigatório.");
+
+            loader.show();
+            const dados = { nome, loja, gestor, funcao, novoToken };
+            const r = id ? await api('editarCadastro', { ...dados, id }) : await api('salvarCadastro', dados);
+            loader.hide();
+
+            if (r.sucesso) { toast.show(r.msg); fecharModalCadastro(); carregarCadastros(); } else { toast.show("Erro: " + r.erro); }
+        }
+
+        function prepararEdicaoCadastro(id) { 
+            const c = cadastrosGlobais.find(x => String(x.id) === String(id)); if(!c) return;
+            document.getElementById('cad_id').value = c.id; document.getElementById('titulo-cadastro').innerText = "Editar Cadastro";
+            document.getElementById('cad_nome').value = c.nome; document.getElementById('cad_loja').value = c.loja; document.getElementById('cad_funcao').value = c.funcao || "User"; document.getElementById('cad_token_novo').value = ""; 
+            
+            let optionsGestor = [];
+            if (currentUser.funcao.toUpperCase() === 'ADMIN' || currentUser.funcao.toUpperCase() === 'DIRETOR' || currentUser.funcao.toUpperCase() === 'OWNER') {
+                optionsGestor = listaUsuariosNomes.filter(u => ['GESTOR', 'ADMIN', 'DIRETOR', 'OWNER'].includes(u.funcao.toUpperCase()));
+            } else {
+                let subGestores = cadastrosGlobais.filter(x => x.funcao.toUpperCase() === 'GESTOR').map(x => x.nome);
+                optionsGestor = listaUsuariosNomes.filter(u => u.nome === currentUser.nome || subGestores.includes(u.nome));
+            }
+            document.getElementById('cad_gestor').innerHTML = '<option value="">Nenhum / Selecione...</option>' + optionsGestor.map(u => `<option value="${u.nome}">${u.nome}</option>`).join('');
+            document.getElementById('cad_gestor').value = c.gestor;
+            
+            if (c.sistema === 'SIM') { document.getElementById('cad_token_display').innerText = "Sincronizado via Hub"; } 
+            else { document.getElementById('cad_token_display').innerText = c.login || 'N/D'; }
+            
+            document.getElementById('overlay-cadastro').style.display = 'block'; document.getElementById('modal-cadastro').classList.remove('hidden');
+        }
+        
+        async function mudarStatusCadastroEx(id, novoStatus) { 
+            if (!confirm(`Deseja alterar o status para ${novoStatus}?`)) return; 
+            loader.show(); const r = await api('mudarStatusCadastro', { id: id, status: novoStatus }); loader.hide(); 
+            if (r.sucesso) { toast.show(r.msg); carregarCadastros(); } else { toast.show("Erro: " + r.erro); } 
+        }
+
+        // --- FUNÇÕES DE EXCLUSÃO DE META (GESTOR) ---
+        async function excluirMetaEx(idMeta) {
+            if(!confirm("Atenção: Tem a certeza que deseja remover esta atribuição de meta?")) return;
+            loader.show(); let r = await api('excluirMetaAtribuida', { idMeta: idMeta }); loader.hide();
+            if(r.sucesso) { toast.show(r.msg); carregarMetasAtivas(); } else { toast.show("Erro: " + r.erro); }
+        }
+
+        // --- FUNÇÕES DE CATÁLOGO (ADMIN) ---
+        let listaCatalogoEdit = [];
+        async function carregarCatalogoAdmin() {
+            loader.show(); const r = await api('listarCatalogoAdmin', {}); loader.hide();
+            if (r.sucesso) {
+                listaCatalogoEdit = r.catalogo;
+                document.getElementById('tb_catalogo_admin').innerHTML = r.catalogo.map(c => {
+                    let btnStatus = c.status === 'Ativo' ? `<button onclick="mudarStatusCatEx('${c.id}', 'Inativo')" class="text-red-500 hover:text-red-400 mx-2" title="Inativar">⛔</button>` : `<button onclick="mudarStatusCatEx('${c.id}', 'Ativo')" class="text-green-500 hover:text-green-400 mx-2" title="Ativar">✅</button>`;
+                    return `<tr class="border-b border-zinc-900 hover:bg-zinc-900/50"><td class="py-2 text-white font-bold">${c.indicador}</td><td class="text-zinc-400">${c.tipo}</td><td class="text-zinc-400">${c.calculo}</td><td class="text-center"><span class="px-2 py-0.5 rounded text-[9px] font-bold ${c.status === 'Ativo' ? 'bg-green-900 text-green-400' : 'bg-red-900 text-red-400'}">${c.status}</span></td><td class="text-right"><button onclick="prepararEdicaoCat('${c.id}')" class="text-yellow-500 hover:text-yellow-400" title="Editar">✏️</button>${btnStatus}<button onclick="excluirCatEx('${c.id}')" class="text-red-600 hover:text-red-500" title="Excluir Definitivamente">🗑️</button></td></tr>`;
+                }).join('') || `<tr><td colspan="5" class="text-center py-4">Nenhum indicador no catálogo.</td></tr>`;
+            } else { toast.show("Erro: " + r.erro); }
+        }
+
+        async function salvarCat() {
+            const idEdicao = document.getElementById('cat_id_edit').value; const ind = document.getElementById('cat_nome').value.trim();
+            if(!ind) return toast.show("Insira o nome do indicador.");
+            loader.show();
+            let r = await api('salvarItemCatalogo', { idEdicao: idEdicao, indicador: ind, tipo: document.getElementById('cat_tipo').value, calculo: document.getElementById('cat_calculo').value });
+            loader.hide();
+            if(r.sucesso) { toast.show(r.msg); cancelarEdicaoCat(); carregarCatalogoAdmin(); } else { toast.show("Erro: " + r.erro); }
+        }
+
+        function prepararEdicaoCat(id) {
+            const c = listaCatalogoEdit.find(x => x.id === id); if(!c) return;
+            document.getElementById('cat_id_edit').value = c.id; document.getElementById('cat-title').innerText = "Editar Indicador";
+            document.getElementById('cat_nome').value = c.indicador; document.getElementById('cat_tipo').value = c.tipo; document.getElementById('cat_calculo').value = c.calculo;
+            document.getElementById('btn-save-cat').innerText = "Salvar Alterações"; document.getElementById('btn-cancel-cat').style.display = 'block';
+        }
+
+        function cancelarEdicaoCat() { document.getElementById('cat_id_edit').value = ""; document.getElementById('cat-title').innerText = "Novo Indicador"; document.getElementById('cat_nome').value = ""; document.getElementById('btn-save-cat').innerText = "Publicar no Catálogo"; document.getElementById('btn-cancel-cat').style.display = 'none'; }
+
+        async function mudarStatusCatEx(id, novoStatus) { if(!confirm(`Alterar status para ${novoStatus}?`)) return; loader.show(); let r = await api('mudarStatusItemCatalogo', { id: id, status: novoStatus }); loader.hide(); if(r.sucesso) { carregarCatalogoAdmin(); } else { toast.show("Erro: " + r.erro); } }
+
+        async function excluirCatEx(id) { if(!confirm(`Atenção: A exclusão só será permitida se o indicador não estiver a ser utilizado. Continuar?`)) return; loader.show(); let r = await api('excluirItemCatalogo', { id: id }); loader.hide(); if(r.sucesso) { toast.show(r.msg); carregarCatalogoAdmin(); } else { toast.show("Erro: " + r.erro); } }
+
+        document.getElementById('filtro_cadastro')?.addEventListener('input', carregarCadastros); document.getElementById('filtro_status')?.addEventListener('change', carregarCadastros);
+    </script>
+</body>
+</html>

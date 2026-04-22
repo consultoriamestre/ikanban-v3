@@ -1,0 +1,1945 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>iKanban v3.0 | Mestre Empresarial</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Poppins:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root { 
+      --bg-dark: #F4F5F7; 
+      --bg-panel: #FFFFFF; 
+      --bg-card: #FFFFFF;
+      --text-light: #111111; 
+      --text-main: #111111;
+      --text-dim: #555555;
+      --brand-gold: #FFD700; 
+      --brand-gold-hover: #E6C200;
+      --brand-gold-text: #997300;
+      --brand-black: #000000;
+      --kpi-vermelho: #DC2626;
+      --kpi-verde: #16A34A;
+      --font-heading: 'Montserrat', sans-serif; 
+      --font-body: 'Poppins', sans-serif; 
+      --shadow-soft: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      --border-color: #D1D5DB;
+      --cal-grid-line: #94A3B8;
+      --cal-grid-outer: #64748B;
+    }
+    
+    body { 
+      background-color: var(--bg-dark); 
+      background-image:
+        linear-gradient(to right, rgba(0,0,0,0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0,0,0,0.025) 1px, transparent 1px);
+      background-size: 48px 48px;
+      background-position: 0 0;
+      color: var(--text-light); 
+      font-family: var(--font-body); 
+      margin: 0; 
+      overflow-x: hidden; 
+    }
+    h1, h2, h3, h4 { font-family: var(--font-heading); font-weight: 700; letter-spacing: -0.02em; }
+    
+    .card { background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px; box-shadow: var(--shadow-soft); }
+    .gold-text { color: var(--brand-gold-text) !important; }
+    
+    .input-mestre { 
+      width: 100%; background: #FFFFFF; border: 1px solid var(--border-color); color: var(--text-light); 
+      border-radius: 8px; padding: 12px; font-size: 13px; outline: none; transition: 0.2s;
+    }
+    .input-mestre:focus { border-color: var(--brand-gold); box-shadow: 0 0 0 2px rgba(255, 215, 0, 0.2); }
+    
+    .btn-primario, .btn-acao, .btn-add-tarefa { 
+      background-color: var(--brand-black) !important; color: var(--brand-gold) !important; font-weight: bold; border: none; 
+      padding: 10px 20px; border-radius: 6px; cursor: pointer; transition: 0.2s; 
+      font-family: var(--font-heading); text-transform: uppercase; font-size: 12px;
+    }
+    .btn-primario:hover, .btn-acao:hover, .btn-add-tarefa:hover { background-color: #333333; }
+    
+    .btn-outline { 
+      background-color: var(--brand-black) !important; 
+      color: var(--brand-gold) !important; 
+      border: none;
+      font-weight: 600; padding: 8px 16px; border-radius: 6px; cursor: pointer; 
+      text-transform: uppercase; font-size: 10px; transition: 0.3s;
+    }
+    .btn-outline:hover { background-color: #333333 !important; }
+    
+    #global-loader { 
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+      background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(4px);
+      display: none; justify-content: center; align-items: center; z-index: 9999; 
+    }
+    .spinner { 
+      width: 48px; height: 48px; border: 4px solid rgba(212, 175, 55, 0.1); 
+      border-left-color: var(--brand-gold); border-radius: 50%; animation: spin 1s cubic-bezier(0.4, 0, 0.2, 1) infinite; 
+    }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+    
+    #global-toast { visibility: hidden; opacity: 0; position: fixed; bottom: 20px; right: 20px; background: #333; color: #fff; padding: 12px 24px; border-radius: 8px; z-index: 9999; transition: all 0.3s ease; box-shadow: 0 4px 12px rgba(0,0,0,0.15); } 
+    #global-toast.show { visibility: visible; opacity: 1; } 
+
+    /* Kanban Modern Design - Light Theme */
+    .kanban-board { display: flex; gap: 20px; padding: 20px 0; overflow-x: auto; min-height: 60vh; align-items: flex-start; padding-bottom: 20px; }
+    
+    .kanban-col { 
+      background: #F9FAFB; border-radius: 12px; flex: 1; min-width: 280px; min-height: 200px;
+      padding: 16px; display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--border-color);
+      transition: background 0.2s;
+    }
+    .kanban-col.drag-over { background: rgba(212, 175, 55, 0.05); border-color: var(--brand-gold); }
+    .kanban-col[data-status="Em Aprovação"] { border-top: 5px solid rgba(180, 83, 9, 0.85); }
+    .kanban-col[data-status="Em Aprovação"] .col-title { color: #92400E; }
+    
+    .col-title { 
+      font-weight: 700; text-transform: uppercase; font-size: 11px; padding-bottom: 12px; 
+      border-bottom: 1px solid var(--border-color); margin-bottom: 4px; display: flex; 
+      justify-content: space-between; align-items: center; color: var(--text-dim); letter-spacing: 0.1em;
+    }
+    .col-title span { background: #FFFFFF; color: var(--brand-gold); padding: 2px 8px; border-radius: 6px; font-size: 10px; border: 1px solid var(--border-color); }
+    
+    .k-card { 
+      background: var(--bg-card); border-radius: 10px; padding: 16px; 
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid var(--border-color);
+      border-left: 4px solid var(--brand-gold); cursor: grab; position: relative; 
+      transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+    }
+    .k-card:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); border-color: #D1D5DB; }
+    .k-card:active { cursor: grabbing; opacity: 0.8; }
+    .k-card.travado { cursor: not-allowed; opacity: 0.6; filter: grayscale(0.5); }
+    
+    .k-area { font-size: 9px; text-transform: uppercase; font-weight: 700; color: var(--text-dim); display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+    .k-area-tag { padding: 3px 8px; border-radius: 4px; color: #fff; letter-spacing: 0.05em; font-size: 9px; }
+    
+    .k-titulo { font-weight: 600; font-size: 14px; margin-bottom: 12px; line-height: 1.4; color: var(--text-main); }
+    
+    .k-detalhe-item { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-dim); margin-bottom: 6px; }
+    .k-detalhe-item b { color: var(--text-main); font-weight: 500; }
+    
+    .k-obs { 
+      font-size: 11px; background: #FDF9F0; padding: 10px; 
+      border-radius: 8px; margin: 12px 0; border: 1px solid #FEF3C7; 
+      color: #92400E; line-height: 1.5; font-style: italic;
+    }
+    
+    .k-status-select { 
+      width: 100%; font-size: 11px; padding: 8px; background: #FFFFFF; 
+      border: 1px solid var(--border-color); color: var(--text-dim); border-radius: 6px; cursor: pointer; outline: none;
+    }
+    .k-status-select:focus { border-color: var(--brand-gold); color: var(--text-main); }
+
+    .k-acoes { display: flex; gap: 8px; position: absolute; top: 12px; right: 12px; opacity: 0; transition: 0.2s; }
+    .k-card:hover .k-acoes { opacity: 1; }
+    .k-btn-icon { 
+      background: #FFFFFF; border: 1px solid var(--border-color); font-size: 12px; 
+      cursor: pointer; border-radius: 6px; width: 28px; height: 28px; 
+      display: flex; align-items: center; justify-content: center; color: var(--text-dim); transition: 0.2s;
+    }
+    .k-btn-icon:hover { color: var(--brand-gold); border-color: var(--brand-gold); transform: scale(1.1); }
+    
+    .k-btn-whats { 
+      text-decoration: none; width: 28px; height: 28px; background: #25D366; 
+      color: #fff !important; border-radius: 6px; display: flex; align-items: center; 
+      justify-content: center; font-size: 14px; transition: 0.2s;
+    }
+    .k-btn-whats:hover { transform: scale(1.1); box-shadow: 0 0 10px rgba(37, 211, 102, 0.4); }
+    .k-workflow-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .k-workflow-actions .btn-outline { line-height: 1; white-space: nowrap; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-dark); }
+    ::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--brand-gold); }
+
+    /* GRID DO CALENDÁRIO — linhas via gap + fundo (visível em ecrã e impressão) */
+    .calendario { 
+      display: grid; 
+      grid-template-columns: repeat(7, minmax(120px, 1fr)); 
+      gap: 1px;
+      margin-top: 10px; 
+      padding-bottom: 0;
+      border: 1px solid var(--cal-grid-outer);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--cal-grid-line);
+    } 
+    .calendario > * { border: none; }
+
+    .dia-semana { 
+      text-align: center; font-weight: 700; color: var(--brand-gold-text); 
+      text-transform: uppercase; font-size: 10px; letter-spacing: 0.12em;
+      background: #F3F4F6; padding: 12px 8px;
+    } 
+    .dia { 
+      background: #FFFFFF; 
+      border: 0;
+      border-radius: 0; 
+      padding: 14px; 
+      min-height: 132px; 
+      cursor: pointer; 
+      display: flex; 
+      flex-direction: column; 
+      transition: background 0.2s, box-shadow 0.2s, transform 0.2s;
+    } 
+    .dia:hover:not(.vazio) { background: #FFFDF5; transform: translateY(-1px); box-shadow: inset 0 0 0 1px var(--brand-gold); } 
+    .dia.vazio { background: #FFFFFF; cursor: default; opacity: 0.35; } 
+    .dia-num { font-size: 13px; font-weight: 700; color: var(--text-dim); margin-bottom: 6px; } 
+    .dia-hoje { 
+      background: linear-gradient(0deg, rgba(212,175,55,0.08), rgba(212,175,55,0.08)), #FFFFFF; 
+      box-shadow: inset 0 0 0 2px rgba(212, 175, 55, 0.9);
+    } 
+    .dia-hoje .dia-num { color: var(--brand-gold-text); } 
+    .dia-pendente-vencido { background: #FFFFFF; box-shadow: inset 4px 0 0 var(--kpi-vermelho); }
+    .dia-perfeito { background: #FFFFFF; box-shadow: inset 4px 0 0 var(--kpi-verde); }
+
+    /* RESUMOS DO DIA (KPIs e Contadores) */ 
+    .dia-kpi { 
+      display: flex; align-items: baseline; justify-content: space-between;
+      font-size: 14px; font-weight: 800; padding: 8px 10px; 
+      border-radius: 8px; margin-bottom: 8px; letter-spacing: 0.02em;
+    } 
+    .dia-kpi-label { font-size: 10px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.12em; } 
+    .dia-kpi-valor { font-size: 14px; font-weight: 800; } 
+    .kpi-bom { color: #166534; background: #FFFFFF; border: 1px solid rgba(22, 163, 74, 0.35); } 
+    .kpi-medio { color: #92400E; background: #FFFFFF; border: 1px solid rgba(255, 215, 0, 0.55); } 
+    .kpi-ruim { color: #991B1B; background: #FFFFFF; border: 1px solid rgba(220, 38, 38, 0.35); } 
+    .tarefa-resumo { font-size: 11px; color: var(--text-dim); } 
+    .status-lista { margin-top: 5px; display: flex; flex-direction: column; gap: 3px; } 
+    .status-item { display: flex; justify-content: space-between; font-size: 10px; padding-left: 6px; border-left: 2px solid var(--border-color); } 
+ 
+    /* SISTEMA DE MODAIS */ 
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255, 255, 255, 0.6); z-index: 1000; justify-content: center; align-items: flex-start; overflow-y: auto; padding-top: 5vh; backdrop-filter: blur(8px); } 
+    .modal.ativo { display: flex !important; z-index: 9999; } 
+    .modal-box { background: #FFFFFF; border: 1px solid var(--border-color); border-top: 5px solid var(--brand-gold); border-radius: 12px; width: 95%; max-width: 1400px; padding: 24px; position: relative; margin-bottom: 40px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); } 
+    .modal-box-gestao { background: #FFFFFF; border: 1px solid var(--border-color); border-top: 5px solid var(--brand-gold); border-radius: 12px; width: 95%; max-width: 800px; padding: 24px; position: relative; margin: 0 auto; margin-bottom: 40px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); } 
+    .modal-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; margin-bottom: 20px; } 
+    .modal-header h2 { color: var(--brand-gold); font-family: var(--font-heading); font-weight: 700; font-size: 24px; letter-spacing: -0.02em;} 
+    .btn-fechar { background: none; border: none; color: var(--text-dim); font-size: 28px; cursor: pointer; transition: 0.2s; line-height: 1; } 
+    .btn-fechar:hover { color: #EF4444; transform: scale(1.1); } 
+    .kpi-destaque { background: #F9FAFB; color: var(--brand-gold); padding: 8px 16px; border-radius: 8px; font-weight: bold; border: 1px solid var(--border-color); } 
+ 
+    /* FORMULÁRIOS E LISTAS DE GESTÃO */ 
+    .form-kanban { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; background: #F9FAFB; padding: 16px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 20px; } 
+    .form-kanban label, .form-equipe label { font-size: 10px; color: var(--text-dim); text-transform: uppercase; font-weight: bold; margin-bottom: 4px; display: block; letter-spacing: 0.05em; } 
+    .form-kanban input, .form-kanban select, .form-equipe input, .form-equipe select { width: 100%; background: #FFFFFF; border: 1px solid var(--border-color); color: var(--text-light); padding: 10px; border-radius: 6px; font-size: 12px; outline: none; transition: 0.2s; } 
+    .form-kanban input:focus, .form-kanban select:focus, .form-equipe input:focus, .form-equipe select:focus { border-color: var(--brand-gold); box-shadow: 0 0 0 1px var(--brand-gold); } 
+    .form-equipe { display: grid; gap: 15px; } 
+    .gestao-container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: flex-start; } 
+    @media (max-width: 768px) { .gestao-container { grid-template-columns: 1fr; } } 
+    .gestao-form, .gestao-lista { background: #F9FAFB; padding: 20px; border-radius: 8px; border: 1px solid var(--border-color); overflow-y: auto; } 
+    .full-width { grid-column: 1 / -1; } 
+    .col-span-2 { grid-column: span 2; } 
+    .col-span-3 { grid-column: span 3; } 
+    
+    .list-item { display: flex; justify-content: space-between; align-items: center; background: #FFFFFF; border: 1px solid var(--border-color); padding: 12px; border-radius: 8px; margin-bottom: 10px; transition: 0.2s; } 
+    .list-item:hover { border-color: #D1D5DB; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); } 
+    .list-item-info strong { color: var(--text-light); display: block; margin-bottom: 2px; } 
+    .list-item-info span { color: var(--brand-gold); font-size: 10px; text-transform: uppercase; font-weight: bold; } 
+
+    /* RESPONSIVIDADE GLOBAL (mobile < 768px) */
+    @media (max-width: 768px) {
+      body { overflow-x: hidden; }
+      .modal { padding-top: 2vh; }
+      .modal-box, .modal-box-gestao { width: 100%; max-width: 100%; border-radius: 0; padding: 16px; margin-bottom: 24px; }
+      .modal-header { gap: 12px; flex-wrap: wrap; }
+      .modal-header h2 { font-size: 18px; }
+
+      .kanban-board { 
+        gap: 12px; 
+        padding: 12px 0 16px; 
+        overflow-x: auto; 
+        -webkit-overflow-scrolling: touch; 
+        scroll-snap-type: x proximity;
+      }
+      .kanban-col { min-width: 280px; scroll-snap-align: start; }
+      .k-workflow-actions { justify-content: stretch; }
+      .k-workflow-actions .btn-outline { flex: 1 1 120px; text-align: center; }
+
+      .form-kanban { grid-template-columns: 1fr; }
+      .col-span-2, .col-span-3, .full-width { grid-column: 1 / -1; }
+      .gestao-container { grid-template-columns: 1fr; }
+
+      #calendario-corpo { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      .calendario { grid-template-columns: repeat(7, minmax(88px, 1fr)); gap: 1px; background: var(--cal-grid-line); border-color: var(--cal-grid-outer); }
+      .dia { min-height: 120px; padding: 12px; }
+      .dia-semana { padding: 10px 6px; font-size: 9px; }
+
+      #app-container > header { flex-direction: column; align-items: flex-start; gap: 12px; }
+      #app-container > header > div:last-child { width: 100%; justify-content: space-between; }
+      #main-nav-buttons { width: 100%; }
+      #main-nav-buttons .filtros { width: 100%; }
+      #main-nav-buttons .filtros .input-mestre { flex: 1 1 100%; min-width: 0; max-width: 100%; width: 100%; }
+      #main-nav-buttons .btn-primario { width: 100%; }
+
+      #print-bloco-kpis #kpi-periodo-geral { margin-left: 0 !important; margin-top: 8px; width: 100%; text-align: center; }
+    }
+
+    /* Impressão: 1 página por bloco (KPIs | Calendário | Análise); 2 págs se calendário oculto */
+    @media print {
+      @page { size: A4 landscape; margin: 10mm 14mm; }
+      html, body {
+        height: auto !important;
+        overflow: visible !important;
+        background: #fff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      body { padding: 0 !important; margin: 0 !important; }
+      #login-screen,
+      #global-loader,
+      #global-toast,
+      .modal,
+      #app-container > footer {
+        display: none !important;
+      }
+      #app-container {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 8px 16px !important;
+        padding-bottom: 0 !important;
+      }
+      #app-container > header {
+        border: none !important;
+        padding: 0 0 8px 0 !important;
+        margin-bottom: 8px !important;
+        page-break-after: avoid;
+        break-after: avoid;
+      }
+      #app-container > header img,
+      #app-container > header .btn-primario {
+        display: none !important;
+      }
+      #main-nav-buttons {
+        border: none !important;
+        margin-bottom: 8px !important;
+        page-break-after: avoid;
+        break-after: avoid;
+      }
+      #main-nav-buttons button,
+      #main-nav-buttons .btn-primario,
+      #btn-toggle-cal {
+        display: none !important;
+      }
+      #main-nav-buttons .filtros {
+        gap: 6px !important;
+        padding-bottom: 0 !important;
+      }
+      #main-nav-buttons .input-mestre {
+        font-size: 10px !important;
+        padding: 6px 8px !important;
+        min-width: 0 !important;
+        max-width: 32% !important;
+      }
+
+      .print-bloco--kpis {
+        page-break-after: always;
+        break-after: page;
+        page-break-inside: avoid;
+        break-inside: avoid;
+        margin-bottom: 0 !important;
+      }
+      .print-bloco--calendario {
+        page-break-after: always;
+        break-after: page;
+        margin-bottom: 0 !important;
+        box-shadow: none !important;
+      }
+      .print-bloco--analise {
+        page-break-after: auto;
+        break-after: auto;
+        page-break-inside: avoid;
+        break-inside: avoid;
+        margin-bottom: 0 !important;
+        box-shadow: none !important;
+      }
+
+      #box-calendario.calendario-oculto {
+        display: none !important;
+      }
+
+      #calendario-corpo {
+        overflow: visible !important;
+        max-width: 100% !important;
+      }
+      .calendario {
+        display: grid !important;
+        grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        gap: 1px !important;
+        background: #64748B !important;
+        border: 1px solid #475569 !important;
+        font-size: 8px;
+      }
+      .calendario > * { border: none !important; }
+      .dia-semana { padding: 7px 3px !important; font-size: 8px !important; letter-spacing: 0.05em !important; background: #E2E8F0 !important; }
+      .dia {
+        min-height: 0 !important;
+        padding: 4px 3px !important;
+        background: #FFFFFF !important;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      .dia-num { font-size: 9px !important; margin-bottom: 2px !important; }
+      .dia-kpi { padding: 4px 5px !important; margin-bottom: 4px !important; font-size: 9px !important; }
+      .dia-kpi-label { font-size: 7px !important; }
+      .dia-kpi-valor { font-size: 9px !important; }
+      .tarefa-resumo { font-size: 7px !important; }
+      .status-lista { gap: 2px !important; margin-top: 2px !important; }
+      .status-item { font-size: 7px !important; padding-left: 4px !important; }
+      .dia .tarefa-resumo { max-height: 64px; overflow: hidden; }
+
+      .card {
+        box-shadow: none !important;
+        border: 1px solid #ddd !important;
+        padding: 12px !important;
+      }
+      #print-bloco-kpis .grid {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 10px !important;
+      }
+      #print-bloco-analise > .grid {
+        display: grid !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+      }
+      #kpi-mes-geral { font-size: 28px !important; }
+      #titulo-analise { font-size: 11px !important; }
+      .analise-lista { font-size: 9px; }
+    }
+  </style>
+</head>
+<body class="p-6 md:p-10">
+  <div id="global-loader"><div class="spinner"></div></div>
+  <div id="global-toast">Ação concluída</div>
+  <div id="login-screen" class="min-h-screen flex flex-col items-center justify-center p-4">
+    <div class="flex gap-6 mb-8 justify-center w-full max-w-sm mx-auto">
+        <img src="Mestria360 Logo ftransp1.png" alt="Mestria360" class="h-12 w-auto">
+        <img src="Logo mestre ftransp.png" alt="Mestre Empresarial" class="h-12 w-auto">
+    </div>
+    <div class="card w-full max-w-sm text-center" id="box-login-tradicional">
+        <h1 class="text-3xl font-bold text-gray-900 tracking-tighter mb-1">iKANBAN</h1>
+        <p class="text-[9px] text-gray-600 uppercase tracking-widest mb-8">Corporate Edition v3.0</p>
+        <div class="space-y-4 text-left">
+            <div><label class="text-[10px] text-gray-600 uppercase">Código da Empresa / Loja</label><input type="text" id="log_empresa" class="input-mestre" placeholder="Ex: Mestria360"></div>
+            <div><label class="text-[10px] text-gray-600 uppercase">Login</label><input type="text" id="log_user" class="input-mestre"></div>
+            <div><label class="text-[10px] text-gray-600 uppercase">Senha</label><input type="password" id="log_pass" class="input-mestre" onkeypress="if(event.key === 'Enter') efetuarLogin();"></div>
+            <button onclick="efetuarLogin()" class="btn-primario !mt-6">Entrar no Sistema</button>
+        </div>
+        <div class="mt-6 pt-4 border-t border-gray-200">
+            <button onclick="toggleLoginMode('token')" class="text-[10px] text-gray-600 hover:text-brand-gold uppercase transition">Acesso Rápido (Colaboradores) &rarr;</button>
+        </div>
+    </div>
+    <div class="card w-full max-w-sm text-center hidden" id="box-login-token">
+        <h1 class="text-3xl font-bold text-gray-900 tracking-tighter mb-1">ACESSO RÁPIDO</h1>
+        <p class="text-[9px] text-gray-600 uppercase tracking-widest mb-8">Portal do Colaborador</p>
+        <div class="space-y-4 text-left">
+            <div><label class="text-[10px] text-gray-600 uppercase">Código da Empresa / Loja</label><input type="text" id="log_empresa_token" class="input-mestre" placeholder="Ex: Mestria360"></div>
+            <div>
+                <label class="text-[10px] text-gray-600 uppercase">Seu Token (PIN)</label>
+                <input type="text" id="log_token" class="input-mestre text-center text-lg tracking-widest font-bold uppercase" placeholder="Ex: A7X92" maxlength="5" onkeypress="if(event.key === 'Enter') efetuarLoginToken();">
+            </div>
+            <button onclick="efetuarLoginToken()" class="btn-primario !mt-6 !bg-blue-600 !text-white hover:!bg-blue-500">Acessar Painel</button>
+        </div>
+        <div class="mt-6 pt-4 border-t border-gray-200">
+            <button onclick="toggleLoginMode('tradicional')" class="text-[10px] text-gray-600 hover:text-brand-gold uppercase transition">&larr; Voltar ao Login Corporativo</button>
+        </div>
+    </div>
+    <footer class="absolute bottom-6 text-center w-full text-[9px] text-gray-600 uppercase tracking-widest left-0">
+        MestrIA 360 | Gestão Inteligente, Decisões Humanas
+    </footer>
+  </div>
+  <div id="app-container" style="display: none; padding-bottom: 60px;">
+    <header class="mb-8 border-b border-gray-200 pb-4 flex justify-between items-center gap-6">
+        <div class="flex-grow">
+            <h1 class="text-3xl font-bold text-gray-900 tracking-tighter">iKANBAN <span class="text-gray-900 text-[10px] uppercase tracking-widest ml-2">v3.0</span></h1>
+            <p class="text-[10px] text-gray-600 mt-1">Usuário: <span id="user-display-name" class="text-gray-900 font-bold"></span> <span id="user-display-role" class="ml-2 px-2 py-0.5 bg-gray-200 rounded text-[9px] uppercase gold-text"></span></p>
+        </div>
+        <div class="flex items-center gap-6 flex-shrink-0">
+            <img src="Mestria360 Logo ftransp1.png" alt="Mestria360" class="h-9 w-auto hidden md:block">
+            <img src="Logo mestre ftransp.png" alt="Mestre Empresarial" class="h-9 w-auto hidden md:block">
+            <button onclick="efetuarLogout()" class="btn-primario !w-auto !py-2 !px-4">Sair</button>
+        </div>
+    </header>
+    <div class="flex flex-wrap gap-4 mt-1 border-b border-gray-200 mb-8" id="main-nav-buttons">
+        <div class="filtros flex gap-2 items-center flex-wrap pb-4">
+            <button id="btn-admin-param" class="btn-outline admin-only" style="display: none;" onclick="abrirModalParametros()">⚙️ Parâmetros</button>
+            <button id="btn-admin-equipe" class="btn-outline gestor-only" style="display: none;" onclick="abrirModalEquipe()">👥 Equipe</button>
+            <button class="btn-outline" onclick="window.print()">🖨️ Imprimir</button>
+            <select id="filtro-area" class="input-mestre !w-40 !mt-0" onchange="alterarFiltroData()">
+              <option value="TODAS">📊 Todas as Áreas</option>
+            </select>
+            <select id="filtro-responsavel" class="input-mestre !w-40 !mt-0" onchange="alterarFiltroData()">
+              <option value="TODOS">👤 Responsáveis</option>
+            </select>
+            <select id="filtro-executor" class="input-mestre !w-40 !mt-0" onchange="alterarFiltroData()"><option value="TODOS">🛠️ Executores</option></select>
+            <select id="mes-select" class="input-mestre !w-32 !mt-0" onchange="alterarFiltroData()"></select>
+            <select id="ano-select" class="input-mestre !w-24 !mt-0" onchange="alterarFiltroData()"></select>
+            <button class="btn-primario !w-auto !py-2 !px-4" onclick="carregarDados()">🔄 Atualizar</button>
+        </div>
+    </div>
+    <section class="print-bloco--kpis mb-8" id="print-bloco-kpis" aria-label="Indicadores do mês">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="card">
+        <h3 class="text-xs text-gray-600 uppercase font-bold mb-2">Execução Mês Selecionado</h3>
+        <h2 id="kpi-mes-geral" class="text-4xl font-bold text-gray-900">--</h2>
+      </div>
+      <div class="card">
+        <h3 class="text-xs text-gray-600 uppercase font-bold mb-2">Execução por Período</h3>
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="date" id="kpi-data-inicio" class="input-mestre !mt-0 flex-1 min-w-[140px]" onchange="calcularKpiPeriodo()">
+          <span class="text-gray-600 text-xs shrink-0">até</span>
+          <input type="date" id="kpi-data-fim" class="input-mestre !mt-0 flex-1 min-w-[140px]" onchange="calcularKpiPeriodo()">
+          <h2 id="kpi-periodo-geral" class="text-2xl font-bold gold-text w-full text-center md:text-left md:ml-4 md:w-auto">--</h2>
+        </div>
+      </div>
+    </div>
+    </section>
+    <div class="card mb-8 print-bloco--calendario" id="box-calendario">
+      <div class="flex justify-between items-center mb-4 border-b border-gray-200 pb-2">
+          <h2 class="text-sm text-gray-900 uppercase font-bold">Visão Geral (Calendário)</h2>
+          <button onclick="toggleCalendario()" id="btn-toggle-cal" class="btn-outline">👁️ Ocultar</button>
+      </div>
+      <div id="calendario-corpo" class="overflow-x-auto">
+        <div id="calendario" class="calendario"></div>
+      </div>
+    </div>
+    <div class="card print-bloco--analise" id="print-bloco-analise">
+      <h2 id="titulo-analise" class="text-sm text-gray-900 uppercase font-bold mb-6 border-b border-gray-200 pb-2">Análise de Desempenho do Mês</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div id="kpi-por-area">
+          <h3 class="text-[10px] text-gray-600 uppercase font-bold mb-4">📊 Por Área</h3>
+          <div class="analise-lista space-y-2"></div>
+        </div>
+        <div id="kpi-por-atividade">
+          <h3 class="text-[10px] text-gray-600 uppercase font-bold mb-4">📌 Por Atividade</h3>
+          <div class="analise-lista space-y-2"></div>
+        </div>
+        <div id="kpi-por-responsavel">
+          <h3 class="text-[10px] text-gray-600 uppercase font-bold mb-4">👤 Por Responsável</h3>
+          <div class="analise-lista space-y-2"></div>
+        </div>
+        <div id="kpi-por-executor">
+          <h3 class="text-[10px] text-gray-600 uppercase font-bold mb-4">🛠️ Por Executor</h3>
+          <div class="analise-lista space-y-2"></div>
+        </div>
+      </div>
+    </div>
+    <footer class="mt-8 pt-4 pb-2 border-t border-gray-200 text-center text-[10px] text-gray-600 uppercase tracking-widest fixed bottom-0 w-full left-0 bg-white z-50">
+        MestrIA 360 | Gestão Inteligente, Decisões Humanas
+    </footer>
+  </div>
+  <div id="modal-kanban" class="modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div>
+          <h2 id="kanban-data-titulo">Tarefas do Dia</h2>
+          <p class="tarefa-resumo" id="aviso-permissao">Carregando permissões...</p>
+        </div>
+        <div style="display: flex; gap: 15px; align-items: center;">
+          <div class="kpi-destaque" id="kanban-kpi">KPI: 0%</div>
+          <button class="btn-fechar" onclick="fecharModalKanban()">×</button>
+        </div>
+      </div>
+      <form class="form-kanban" id="form-tarefa" onsubmit="salvarNovaTarefa(event)" style="display: none;">
+        <input type="hidden" id="f-data">
+        <div><label>Área da Tarefa</label>
+            <select id="f-area" required onchange="atualizarAtividadesEExecutores('f-area', 'f-atividade', 'f-executor'); atualizarResponsavelAutomatico(document.getElementById('f-executor').value, 'f')"></select>
+        </div>
+        <div><label>Atividade</label>
+            <select id="f-atividade" required><option value="">Selecione a Área</option></select>
+        </div>
+        <div class="col-span-2"><label>Tarefa</label><input type="text" id="f-tarefa" required placeholder="Descrição"></div>
+        <div><label>Hora</label><input type="time" id="f-hora"></div>
+        <div><label>Responsável</label><select id="f-resp" required></select></div>
+        <div><label>Executor</label><select id="f-executor" required onchange="atualizarResponsavelAutomatico(this.value, 'f')"></select></div>
+        <div></div>
+        <div class="col-span-3"><label>Observação</label><input type="text" id="f-obs" placeholder="Detalhes opcionais..."></div>
+        <div><button type="submit" class="btn-add-tarefa">+ Adicionar</button></div>
+      </form>
+      <div class="kanban-board">
+        <div class="kanban-col" data-status="Não Iniciada" ondragover="allowDrop(event)" ondragleave="dragLeave(event)" ondrop="drop(event)">
+          <div class="col-title">Não Iniciada <span id="count-n-inic">0</span></div>
+          <div id="col-nao-iniciada" class="col-content" style="min-height: 150px;"></div>
+        </div>
+        <div class="kanban-col" data-status="Em Andamento" ondragover="allowDrop(event)" ondragleave="dragLeave(event)" ondrop="drop(event)">
+          <div class="col-title">Em Andamento <span id="count-andamento">0</span></div>
+          <div id="col-em-andamento" class="col-content" style="min-height: 150px;"></div>
+        </div>
+        <div class="kanban-col" data-status="Em Aprovação" ondragover="allowDrop(event)" ondragleave="dragLeave(event)" ondrop="drop(event)">
+          <div class="col-title">⏳ Em Aprovação <span id="count-aprovacao">0</span></div>
+          <div id="col-em-aprovacao" class="col-content" style="min-height: 150px;"></div>
+        </div>
+        <div class="kanban-col" data-status="Realizada no Prazo" ondragover="allowDrop(event)" ondragleave="dragLeave(event)" ondrop="drop(event)">
+          <div class="col-title">No Prazo <span id="count-prazo">0</span></div>
+          <div id="col-no-prazo" class="col-content" style="min-height: 150px;"></div>
+        </div>
+        <div class="kanban-col" data-status="Realizada Atrasada" ondragover="allowDrop(event)" ondragleave="dragLeave(event)" ondrop="drop(event)">
+          <div class="col-title">Atrasada/Erro <span id="count-atraso">0</span></div>
+          <div id="col-atrasada" class="col-content" style="min-height: 150px;"></div>
+        </div>
+        <div class="kanban-col" data-status="Não Realizada" ondragover="allowDrop(event)" ondragleave="dragLeave(event)" ondrop="drop(event)">
+          <div class="col-title">Não Realizada <span id="count-n-real">0</span></div>
+          <div id="col-nao-realizada" class="col-content" style="min-height: 150px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="modal-editar" class="modal">
+    <div class="modal-box-gestao" style="max-width: 550px;">
+      <button class="btn-fechar" style="position:absolute; top: 15px; right: 15px;" onclick="fecharModalEditar()">×</button>
+      <h2 style="margin-bottom: 20px; font-family: Montserrat;">Editar Tarefa</h2>
+      <form id="form-edicao-tarefa" onsubmit="salvarEdicaoTarefa(event)">
+        <input type="hidden" id="e-id">
+        <div class="form-equipe">
+          <div><label>Data</label><input type="text" id="e-data" required></div>
+          <div><label>Hora</label><input type="time" id="e-hora"></div>
+          <div><label>Área da Tarefa</label>
+             <select id="e-area" required onchange="atualizarAtividadesEExecutores('e-area', 'e-atividade', 'e-executor'); atualizarResponsavelAutomatico(document.getElementById('e-executor').value, 'e')"></select>
+          </div>
+          <div><label>Atividade</label>
+             <select id="e-atividade" required></select>
+          </div>
+          <div class="full-width"><label>Tarefa</label><input type="text" id="e-tarefa" required></div>
+          <div><label>Responsável</label>
+              <select id="e-resp" required></select>
+          </div>
+          <div><label>Executor</label>
+              <select id="e-executor" required onchange="atualizarResponsavelAutomatico(this.value, 'e')"></select>
+          </div>
+          <div class="full-width"><label>Observação</label><input type="text" id="e-obs"></div>
+        </div>
+        <button type="submit" id="e-btn-salvar" class="btn-acao" style="width: 100%; padding: 12px; font-size:1rem; margin-top: 15px;">Salvar Alterações</button>
+      </form>
+    </div>
+  </div>
+  <div id="modal-equipe" class="modal">
+    <div class="modal-box-gestao" style="max-width: 900px;">
+      <button class="btn-fechar" style="position:absolute; top: 15px; right: 15px;" onclick="fecharModalEquipe()">×</button>
+      <h2 style="margin-bottom: 5px; font-family: Montserrat;">Gestão da Equipe</h2>
+      <p style="font-size:0.8rem; color:#666; margin-bottom:20px;">Adicione Administradores, Gestores (Login/Senha) ou crie Tokens de Acesso Rápido para a sua equipe (USER).</p>
+      <div class="gestao-container">
+          <div class="gestao-form">
+              <h3 style="font-size:1rem; margin-bottom:10px; border-bottom:2px solid var(--brand-gold); padding-bottom:5px;" id="m-titulo-form">Novo Membro</h3>
+              <form id="form-nova-equipe" onsubmit="salvarMembroEquipe(event)">
+                <input type="hidden" id="m-acao" value="novo">
+                <input type="hidden" id="m-nome-original" value="">
+                <div id="box-aviso-hub" class="p-3 bg-gray-100 text-xs text-gray-600 rounded mb-3" style="display:none;">🔒 Credenciais (Login/Senha) gerenciadas pelo HUB Central.</div>
+                <div class="form-equipe">
+                  <div><label>Nome Completo</label><input type="text" id="m-nome" required></div>
+                  <div><label>Papel</label><select id="m-papel" required onchange="ajustarCamposEquipe()"></select></div>
+                  <div class="full-width">
+                      <label>Áreas de Atuação Permitidas</label>
+                      <div id="container-areas" style="display:flex; gap:10px; flex-wrap:wrap; font-size:0.8rem; padding: 10px; background:#F9FAFB; border:1px solid var(--border-color); border-radius:4px;">
+                          </div>
+                  </div>
+                  <div><label>WhatsApp (com DDD)</label><input type="text" id="m-whatsapp" placeholder="Ex: 11999999999"></div>
+                  <div><label>Status</label>
+                    <select id="m-status">
+                      <option value="Ativo">Ativo</option>
+                      <option value="Inativo">Inativo</option>
+                    </select>
+                  </div>
+                  <div class="mb-3"><label>Superior Direto (Responsável)</label><select id="m-superior" class="input-mestre"><option value="">Nenhum</option></select></div>
+                  <div id="box-credenciais-admin" style="display:none;">
+                    <div><label>Usuário (Login)</label><input type="text" id="m-login"></div>
+                    <div class="mt-2"><label>Senha</label><input type="password" id="m-senha" class="input-mestre"></div>
+                  </div>
+                  <div id="box-credenciais-token" style="display:none;" class="full-width">
+                    <label>Token (PIN) de Acesso Rápido</label>
+                    <div style="display:flex; gap:10px;">
+                      <input type="text" id="m-token" class="input-mestre" style="text-transform: uppercase; font-weight: bold; letter-spacing: 2px; text-align: center; font-size: 16px;" maxlength="5" placeholder="Ex: A7X92">
+                      <button type="button" class="btn-acao !px-4" onclick="document.getElementById('m-token').value = Math.random().toString(36).substring(2,7).toUpperCase()">🎲 Gerar Novo</button>
+                    </div>
+                  </div>
+                </div>
+                <div style="display:flex; gap:10px; margin-top: 15px;">
+                    <button type="submit" class="btn-acao" id="m-btn-salvar" style="flex:1; padding: 12px; font-size: 1rem;">+ Cadastrar</button>
+                    <button type="button" onclick="cancelarEdicaoEquipe()" id="m-btn-cancelar" style="display:none; padding:12px; background:#fff; border:1px solid var(--border-color);">Cancelar</button>
+                </div>
+              </form>
+          </div>
+          <div class="gestao-lista" style="max-height: 500px;">
+              <div class="flex justify-between items-center mb-4">
+                <h3 style="font-size:1rem; margin-bottom:10px;">Membros Cadastrados</h3>
+                <span id="contador-licencas" class="text-xs font-bold px-2 py-1 bg-gray-200 text-gray-700 rounded">Licenças: 0/10</span>
+              </div>
+              <div id="lista-equipe-ui"></div>
+          </div>
+      </div>
+    </div>
+  </div>
+  <div id="modal-parametros" class="modal">
+    <div class="modal-box-gestao" style="max-width: 800px;">
+      <button class="btn-fechar" style="position:absolute; top: 15px; right: 15px;" onclick="fecharModalParametros()">×</button>
+      <h2 style="margin-bottom: 5px; font-family: Montserrat;">Parâmetros do Sistema</h2>
+      <p style="font-size:0.8rem; color:#666; margin-bottom:20px;">Adicione as Áreas e Atividades permitidas para a operação da empresa.</p>
+      <div class="gestao-container">
+          <div class="gestao-lista" style="background: #fff; max-height: 400px;">
+              <h3 style="font-size:1rem; margin-bottom:10px; border-bottom:2px solid var(--brand-gold); padding-bottom:5px;">🏢 Áreas da Empresa</h3>
+              <div style="display:flex; gap:5px; margin-bottom: 15px;">
+                  <input type="text" id="param-nova-area" placeholder="Ex: Vendas" style="flex:1; border:1px solid #ccc; padding:8px; border-radius:4px;">
+                  <button onclick="salvarParametro('Área', 'param-nova-area')" class="btn-acao" style="padding:8px 15px;">Add</button>
+              </div>
+              <div id="lista-areas-ui"></div>
+          </div>
+          <div class="gestao-lista" style="background: #fff; max-height: 400px;">
+              <h3 style="font-size:1rem; margin-bottom:10px; border-bottom:2px solid var(--brand-gold); padding-bottom:5px;">📌 Tipos de Atividades</h3>
+              <div style="display:flex; gap:5px; margin-bottom: 15px;">
+                  <input type="text" id="param-nova-ativ" placeholder="Ex: Reunião" style="flex:1; border:1px solid #ccc; padding:8px; border-radius:4px;">
+                  <button onclick="salvarParametro('Atividade', 'param-nova-ativ')" class="btn-acao" style="padding:8px 15px;">Add</button>
+              </div>
+              <div id="lista-ativ-ui"></div>
+          </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    // ==========================================================
+    // CONFIGURAÇÃO DE APIs E SESSÃO
+    // ==========================================================
+    const URL_APP_KANBAN = "https://script.google.com/macros/s/AKfycbwq2MIihYorTPbVsrIgl_2Ml614SKT_EvEmFk2IJAPQxZAx251EMIHBO8SS78-sKLA_/exec"; 
+    
+    let currentSession = null; 
+    let currentUser = null; 
+    let tokenSessao = null;
+    let tarefasGlobais = [];
+    let equipeGlobal = [];
+    let areasConfigGlobal = []; 
+    let ativConfigGlobal = []; 
+    let limiteEquipeGlobal = 10;
+    let dataModalAberta = null;
+    let usuarioLogado = '';
+    let perfilLogado = '';
+    let usuarioAreas = ''; 
+
+    const meses = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+    const paletaCores = ['#000000', '#1890ff', '#722ed1', '#eb2f96', '#fa541c', '#13c2c2', '#a0d911', '#006d75', '#d4380d', '#531dab'];
+
+    const loader = { 
+        show: () => document.getElementById('global-loader').style.display = 'flex', 
+        hide: () => document.getElementById('global-loader').style.display = 'none' 
+    };
+    
+    const toast = { 
+        show: (msg) => { 
+            const el = document.getElementById('global-toast'); 
+            el.textContent = msg; 
+            el.classList.add('show'); 
+            setTimeout(() => el.classList.remove('show'), 5000); 
+        } 
+    };
+
+    const api = async (actionName, payload = {}) => {
+        try {
+            const credenciais = currentSession ? { 
+                token: currentSession.token, 
+                clienteId: currentSession.clienteId, 
+                isTokenLocal: currentSession.isTokenLocal,
+                usuario: usuarioLogado 
+            } : {};
+            
+            const response = await fetch(URL_APP_KANBAN, { 
+                method: 'POST', 
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' }, 
+                body: JSON.stringify({ acao: actionName, dados: payload, credenciais: credenciais }) 
+            });
+            
+            const data = await response.json();
+            
+            if (data.sucesso === false && (data.mensagem === "Sessão expirada." || data.erro === "Sessão expirada." || data.mensagem === "Sessão expirada ou inválida.")) {
+                efetuarLogout();
+            }
+            
+            return data;
+        } catch (error) { 
+            console.error('Erro na API:', actionName, error);
+            return { sucesso: false, erro: "Falha de conexão com o Motor Kanban." }; 
+        }
+    };
+
+    function toggleLoginMode(mode) {
+        if(mode === 'token') { document.getElementById('box-login-tradicional').classList.add('hidden'); document.getElementById('box-login-token').classList.remove('hidden'); } 
+        else { document.getElementById('box-login-tradicional').classList.remove('hidden'); document.getElementById('box-login-token').classList.add('hidden'); }
+    }
+    async function efetuarLoginToken() {
+        const codigoEmpresa = document.getElementById('log_empresa_token').value.trim(); 
+        const token = document.getElementById('log_token').value.trim();
+        if(!codigoEmpresa) return toast.show("Insira o Código da Empresa."); 
+        if(!token) return toast.show("Insira seu Token (PIN).");
+        loader.show();
+        const res = await api('acessarViaToken', { codigoEmpresa, token });
+        if (res.sucesso) { 
+            currentSession = res; 
+            currentUser = res.dados; 
+            localStorage.setItem('iKanbanSession_v3', JSON.stringify(currentSession)); 
+            iniciarApp(); 
+        } else { 
+            toast.show(res.erro || res.mensagem); 
+        }
+        loader.hide();
+    }
+    async function efetuarLogin() {
+        const codigoEmpresa = document.getElementById('log_empresa').value.trim(); 
+        const login = document.getElementById('log_user').value.trim(); 
+        const senha = document.getElementById('log_pass').value.trim();
+        if(!codigoEmpresa) return toast.show("Insira o Código da Empresa.");
+        loader.show();
+        const res = await api('acessarModulo', { codigoEmpresa, login, senha });
+        if (res.sucesso) { 
+            currentSession = res; 
+            currentUser = res.dados; 
+            localStorage.setItem('iKanbanSession_v3', JSON.stringify(currentSession)); 
+            iniciarApp(); 
+        } else { 
+            toast.show(res.erro || res.mensagem); 
+        }
+        loader.hide();
+    }
+    function efetuarLogout() { 
+        localStorage.removeItem('iKanbanSession_v3'); 
+        location.reload(); 
+    }
+    window.onload = async () => {
+        const sessionStr = localStorage.getItem('iKanbanSession_v3');
+        if (sessionStr) { 
+            currentSession = JSON.parse(sessionStr); 
+            currentUser = currentSession.dados; 
+            iniciarApp(); 
+        }
+    };
+    async function iniciarApp() {
+        document.getElementById('login-screen').style.display = 'none'; 
+        document.getElementById('app-container').style.display = 'block';
+        let funcaoUser = currentUser.funcao || currentUser.perfil || "User";
+        currentUser.funcao = funcaoUser; 
+        usuarioLogado = currentUser.usuario || currentUser.nome;
+        perfilLogado = funcaoUser;
+        tokenSessao = currentSession.token;
+        usuarioAreas = currentUser.areas || "Todas";
+        document.getElementById('user-display-name').innerText = currentUser.nome || currentUser.usuario; 
+        document.getElementById('user-display-role').innerText = funcaoUser;
+        if (checarAdmin()) { 
+            document.querySelectorAll('.admin-only').forEach(e => e.style.display = 'inline-block');
+            document.querySelectorAll('.gestor-only').forEach(e => e.style.display = 'inline-block');
+        } else if (checarGestor()) {
+            document.querySelectorAll('.gestor-only').forEach(e => e.style.display = 'inline-block');
+        }
+        carregarDados();
+    }
+    function montarFiltrosDinamicos() {
+      const elArea = document.getElementById('filtro-area');
+      const elResp = document.getElementById('filtro-responsavel');
+      const elExec = document.getElementById('filtro-executor');
+      if (!elExec) return;
+
+      const normalizarLista = (txt) => String(txt || '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      const papel = String(perfilLogado || '').trim().toUpperCase();
+
+      const valAreaAtual = elArea.value;
+      const valRespAtual = elResp.value;
+      const valExecAtual = elExec.value;
+
+      const equipeAtivaNaoAdmin = equipeGlobal.filter(e => e.status === 'Ativo' && String(e.papel || '').trim().toUpperCase() !== 'ADMIN');
+
+      const tarefaNaListaDeAreas = (t, areasPermitidas) => {
+        const ta = String(t.area || '').trim().toLowerCase();
+        return areasPermitidas.some(a => String(a).trim().toLowerCase() === ta);
+      };
+
+      if (papel === 'OPERADOR') {
+        elArea.innerHTML = '<option value="TODOS">Minhas Áreas</option>';
+        elArea.disabled = true;
+        elResp.innerHTML = '<option value="TODOS">Qualquer Responsável</option>';
+        elResp.disabled = true;
+        const memOp = resolverMembroLogado();
+        const valorExecFiltro = (memOp && memOp.nome) ? String(memOp.nome).trim() : String(usuarioLogado || '').trim();
+        const rotuloExecFiltro = String(usuarioLogado || '').trim();
+        elExec.innerHTML = `<option value="${valorExecFiltro}">${rotuloExecFiltro}</option>`;
+        elExec.value = valorExecFiltro;
+        elExec.disabled = true;
+        return;
+      }
+
+      if (papel === 'ADMIN' || papel === 'GESTOR') {
+        elArea.innerHTML = '<option value="TODAS">📊 Todas as Áreas</option>' + areasConfigGlobal.map(a => `<option value="${a}">${a}</option>`).join('');
+        const resps = new Set();
+        const execs = new Set();
+        tarefasGlobais.forEach(t => {
+          if (t.responsavel) resps.add(String(t.responsavel).trim());
+          if (t.executor) execs.add(String(t.executor).trim());
+        });
+        equipeAtivaNaoAdmin.forEach(e => {
+          resps.add(String(e.nome).trim());
+          execs.add(String(e.nome).trim());
+        });
+        elResp.innerHTML = '<option value="TODOS">👤 Responsáveis</option>' + Array.from(resps).sort().map(r => `<option value="${r}">${r}</option>`).join('');
+        elExec.innerHTML = '<option value="TODOS">🛠️ Executores</option>' + Array.from(execs).sort().map(r => `<option value="${r}">${r}</option>`).join('');
+        elArea.disabled = false;
+        elResp.disabled = false;
+        elExec.disabled = false;
+        if (Array.from(elArea.options).some(o => o.value === valAreaAtual)) elArea.value = valAreaAtual;
+        if (Array.from(elResp.options).some(o => o.value === valRespAtual)) elResp.value = valRespAtual;
+        if (Array.from(elExec.options).some(o => o.value === valExecAtual)) elExec.value = valExecAtual;
+        return;
+      }
+
+      if (papel === 'LÍDER') {
+        const logadoInfo = resolverMembroLogado() || { areas: '' };
+        const minhasAreas = String(logadoInfo.areas || '').split(',').map(a => a.trim()).filter(Boolean).filter(a => a.toLowerCase() !== 'todas');
+        const refLider = String(logadoInfo.nome || usuarioLogado || '').trim();
+        const uTok = String(usuarioLogado || '').trim();
+        const escAttr = (v) => String(v || '').replace(/"/g, '&quot;').replace(/</g, '');
+
+        elArea.innerHTML = minhasAreas.map(a => `<option value="${escAttr(a)}">${escAttr(a)}</option>`).join('');
+        elArea.disabled = true;
+
+        const supNome = String(logadoInfo.superior || '').trim();
+        const opcoesResp = ['<option value="TODOS">👤 Eu + Superior</option>', `<option value="${escAttr(refLider)}">${escAttr(refLider)}</option>`];
+        if (supNome) opcoesResp.push(`<option value="${escAttr(supNome)}">${escAttr(supNome)}</option>`);
+        elResp.innerHTML = opcoesResp.join('');
+        elResp.disabled = false;
+
+        const subordinadosDiretos = equipeGlobal.filter(m => {
+          const n = String(m.nome || '').trim();
+          const sup = String(m.superior || '').trim();
+          return n && (sup === refLider || sup === uTok);
+        }).sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'pt'));
+        elExec.innerHTML = '<option value="TODOS">🛠️ Meu Esquadrão</option>' + subordinadosDiretos.map(m => {
+          const nm = String(m.nome || '').trim();
+          return `<option value="${escAttr(nm)}">${escAttr(nm)}</option>`;
+        }).join('');
+        elExec.disabled = false;
+
+        if (minhasAreas.length && !Array.from(elArea.options).some(o => o.value === elArea.value)) elArea.value = minhasAreas[0];
+        if (Array.from(elArea.options).some(o => o.value === valAreaAtual)) elArea.value = valAreaAtual;
+        if (Array.from(elResp.options).some(o => o.value === valRespAtual)) elResp.value = valRespAtual;
+        if (Array.from(elExec.options).some(o => o.value === valExecAtual)) elExec.value = valExecAtual;
+        return;
+      }
+
+      let areasPermitidas = areasConfigGlobal.slice();
+
+      const membrosNaJurisdicao = equipeAtivaNaoAdmin.filter(e => {
+        return normalizarLista(e.areas).some(a => areasPermitidas.map(x => String(x).toLowerCase()).includes(String(a).toLowerCase()));
+      });
+
+      const respsSet = new Set(membrosNaJurisdicao.map(e => String(e.nome).trim()));
+      const execsSet = new Set(membrosNaJurisdicao.map(e => String(e.nome).trim()));
+      tarefasGlobais.forEach(t => {
+        if (!tarefaNaListaDeAreas(t, areasPermitidas)) return;
+        if (t.responsavel) respsSet.add(String(t.responsavel).trim());
+        if (t.executor) execsSet.add(String(t.executor).trim());
+      });
+
+      elArea.innerHTML = areasPermitidas.map(a => `<option value="${a}">${a}</option>`).join('');
+      elResp.innerHTML = '<option value="TODOS">👤 Responsáveis</option>' + Array.from(respsSet).sort().map(r => `<option value="${r}">${r}</option>`).join('');
+      elExec.innerHTML = '<option value="TODOS">🛠️ Executores</option>' + Array.from(execsSet).sort().map(r => `<option value="${r}">${r}</option>`).join('');
+
+      elArea.disabled = false;
+      elResp.disabled = false;
+      elExec.disabled = false;
+
+      if (areasPermitidas.length && !Array.from(elArea.options).some(o => o.value === elArea.value)) elArea.value = areasPermitidas[0];
+      if (Array.from(elArea.options).some(o => o.value === valAreaAtual)) elArea.value = valAreaAtual;
+      if (Array.from(elResp.options).some(o => o.value === valRespAtual)) elResp.value = valRespAtual;
+      if (Array.from(elExec.options).some(o => o.value === valExecAtual)) elExec.value = valExecAtual;
+    }
+
+    function resolverMembroLogado() {
+      const u = String(usuarioLogado || '').trim();
+      return equipeGlobal.find(e => String(e.nome || '').trim() === u)
+        || equipeGlobal.find(e => String(e.login || '').trim().toUpperCase() === u.toUpperCase());
+    }
+
+    function obterTarefasJurisdicao() {
+      const logadoInfo = resolverMembroLogado() || { areas: '' };
+      const perfil = String(perfilLogado || '').trim().toUpperCase();
+      const nomeCanonico = String(logadoInfo.nome || usuarioLogado || '').trim();
+      const sessaoId = String(usuarioLogado || '').trim();
+      return tarefasGlobais.filter(t => {
+        if (perfil === 'ADMIN' || perfil === 'GESTOR') return true;
+        if (perfil === 'LÍDER') {
+          const ex = String(t.executor || '').trim();
+          const rp = String(t.responsavel || '').trim();
+          if (rp === sessaoId || rp === nomeCanonico || ex === sessaoId || ex === nomeCanonico) return true;
+          const supNome = String(logadoInfo.superior || '').trim();
+          if (supNome && (rp === supNome || ex === supNome)) return true;
+          return false;
+        }
+        const ex = String(t.executor || '').trim();
+        const rp = String(t.responsavel || '').trim();
+        return ex === nomeCanonico || rp === nomeCanonico || ex === sessaoId || rp === sessaoId;
+      });
+    }
+
+    function nomesEsquadraoExecutorLider() {
+      const logadoInfo = resolverMembroLogado() || {};
+      const refLider = String(logadoInfo.nome || usuarioLogado || '').trim();
+      const uTok = String(usuarioLogado || '').trim();
+      const set = new Set();
+      if (refLider) set.add(refLider);
+      if (uTok) set.add(uTok);
+      equipeGlobal.forEach(m => {
+        const sup = String(m.superior || '').trim();
+        const n = String(m.nome || '').trim();
+        if (n && (sup === refLider || sup === uTok)) set.add(n);
+      });
+      return set;
+    }
+    function matchFiltroResponsavelTarefa(t, fResp) {
+      const perfil = String(perfilLogado || '').trim().toUpperCase();
+      const rp = String(t.responsavel || '').trim();
+      if (perfil !== 'LÍDER') return fResp === 'TODOS' || rp === fResp;
+      const logadoInfo = resolverMembroLogado() || {};
+      const refLider = String(logadoInfo.nome || usuarioLogado || '').trim();
+      const uTok = String(usuarioLogado || '').trim();
+      const supNome = String(logadoInfo.superior || '').trim();
+      if (fResp === 'TODOS') {
+        if (!supNome) return rp === refLider || rp === uTok;
+        return rp === refLider || rp === uTok || rp === supNome;
+      }
+      return rp === fResp;
+    }
+    function matchFiltroExecutorTarefa(t, fExec) {
+      const perfil = String(perfilLogado || '').trim().toUpperCase();
+      const ex = String(t.executor || '').trim();
+      if (perfil !== 'LÍDER') return fExec === 'TODOS' || ex === fExec;
+      if (fExec === 'TODOS') {
+        if (!ex) return true;
+        return nomesEsquadraoExecutorLider().has(ex);
+      }
+      return ex === fExec;
+    }
+
+    async function carregarDados() {
+      loader.show();
+      const res = await api('LER_DADOS');
+      if(res.sucesso) {
+        tarefasGlobais = res.tarefas; equipeGlobal = res.equipe || []; 
+        areasConfigGlobal = res.areasConfig || []; ativConfigGlobal = res.ativConfig || [];
+        limiteEquipeGlobal = res.limiteUsuarios || 10;
+        montarFiltrosDinamicos(); atualizarTelasGlobais();
+      } else { toast.show("Erro: " + res.erro); }
+      loader.hide();
+    }
+    function atualizarTelasGlobais() {
+      if(!document.getElementById('ano-select').options.length) {
+          const anoSel = document.getElementById('ano-select'); const mesSel = document.getElementById('mes-select');
+          const agora = new Date(); const anoAtual = agora.getFullYear();
+          for(let a=anoAtual-1; a<=anoAtual+1; a++) anoSel.innerHTML += `<option value="${a}" ${a===agora.getFullYear()?'selected':''}>${a}</option>`;
+          meses.forEach((m, i) => mesSel.innerHTML += `<option value="${i}" ${i===agora.getMonth()?'selected':''}>${m}</option>`);
+      }
+      renderizarCalendario();
+      atualizarKpisEAnalises();
+    }
+
+    function atualizarKpisEAnalises() {
+      const mes = Number(document.getElementById('mes-select').value);
+      const ano = Number(document.getElementById('ano-select').value);
+      const fArea = document.getElementById('filtro-area').value;
+      const fResp = document.getElementById('filtro-responsavel').value;
+      const fExec = document.getElementById('filtro-executor') ? document.getElementById('filtro-executor').value : 'TODOS';
+
+      const tarefasJurisdicao = obterTarefasJurisdicao();
+      const tarefasMes = tarefasJurisdicao.filter(t => {
+        const pts = t.data.split('/');
+        const matchData = Number(pts[1]) === (mes + 1) && Number(pts[2]) === ano;
+        const matchArea = fArea === 'TODAS' || fArea === 'TODOS' || String(t.area || '').trim() === fArea;
+        const matchResp = matchFiltroResponsavelTarefa(t, fResp);
+        const matchExec = matchFiltroExecutorTarefa(t, fExec);
+        return matchData && matchArea && matchResp && matchExec;
+      });
+
+      const kpiGeral = calcularKpi(tarefasMes);
+      const elKpiGeral = document.getElementById('kpi-mes-geral');
+      elKpiGeral.innerText = kpiGeral !== null ? kpiGeral + '%' : '--';
+      elKpiGeral.className = `text-4xl font-bold ${kpiGeral >= 80 ? 'text-green-600' : (kpiGeral >= 50 ? 'gold-text' : 'text-red-600')}`;
+
+      const agruparEGerarHtml = (campo) => {
+        const grupos = {};
+        const getPapelPorNome = (nome) => {
+          const alvo = equipeGlobal.find(p => String(p.nome || '').trim().toLowerCase() === String(nome || '').trim().toLowerCase());
+          return alvo ? String(alvo.papel || '').trim().toUpperCase() : '';
+        };
+        const deveExcluirNoAnalitico = (nome) => {
+          if (campo !== 'responsavel' && campo !== 'executor') return false;
+          const papel = getPapelPorNome(nome);
+          return papel === 'ADMIN';
+        };
+        tarefasMes.forEach(t => {
+          const valor = t[campo] || 'N/A';
+          if (deveExcluirNoAnalitico(valor)) return;
+          if (!grupos[valor]) grupos[valor] = [];
+          grupos[valor].push(t);
+        });
+
+        return Object.keys(grupos)
+        .filter(nome => !deveExcluirNoAnalitico(nome))
+        .sort()
+        .map(nome => {
+          const tarefasGrupo = grupos[nome];
+          const kpi = calcularKpi(tarefasGrupo);
+          const cor = kpi >= 80 ? '#16a34a' : (kpi >= 50 ? 'var(--brand-gold)' : '#dc2626');
+          return `
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px] uppercase tracking-wider">
+                <span class="text-gray-600 truncate w-32" title="${nome}">${nome}</span>
+                <span style="color: ${cor}" class="font-bold">${kpi}%</span>
+              </div>
+              <div class="w-full bg-gray-200 h-1 rounded-full overflow-hidden">
+                <div class="h-full transition-all duration-500" style="width: ${kpi}%; background-color: ${cor}"></div>
+              </div>
+            </div>
+          `;
+        }).join('') || '<p class="text-[9px] text-gray-500 uppercase italic">Sem dados</p>';
+      };
+
+      document.querySelector('#kpi-por-area .analise-lista').innerHTML = agruparEGerarHtml('area');
+      document.querySelector('#kpi-por-atividade .analise-lista').innerHTML = agruparEGerarHtml('atividade');
+      document.querySelector('#kpi-por-responsavel .analise-lista').innerHTML = agruparEGerarHtml('responsavel');
+      document.querySelector('#kpi-por-executor .analise-lista').innerHTML = agruparEGerarHtml('executor');
+    }
+    function filtrarTarefasDoDia(dia, mes, ano) {
+      const dataStr = String(dia).padStart(2,'0') + '/' + String(mes+1).padStart(2,'0') + '/' + ano;
+      const fArea = document.getElementById('filtro-area').value;
+      const fResp = document.getElementById('filtro-responsavel').value;
+      const fExec = document.getElementById('filtro-executor') ? document.getElementById('filtro-executor').value : 'TODOS';
+      const tarefasJurisdicao = obterTarefasJurisdicao();
+      return tarefasJurisdicao.filter(t => {
+        const matchData = t.data === dataStr;
+        const matchArea = fArea === 'TODAS' || fArea === 'TODOS' || String(t.area || '').trim() === fArea;
+        const matchResp = matchFiltroResponsavelTarefa(t, fResp);
+        const matchExec = matchFiltroExecutorTarefa(t, fExec);
+        return matchData && matchArea && matchResp && matchExec;
+      });
+    }
+    function calcularKpi(tarefas) {
+      if(tarefas.length === 0) return null;
+      const realizadas = tarefas.filter(t => t.status === 'Realizada no Prazo' || t.status === 'Realizada Atrasada').length;
+      return Math.round((realizadas / tarefas.length) * 100);
+    }
+    function renderizarCalendario() {
+      const cal = document.getElementById('calendario'); cal.innerHTML = '';
+      const diasSem = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+      diasSem.forEach(d => cal.innerHTML += `<div class="dia-semana">${d}</div>`);
+      const mes = Number(document.getElementById('mes-select').value); const ano = Number(document.getElementById('ano-select').value);
+      const primeiroDia = new Date(ano, mes, 1).getDay(); const totalDias = new Date(ano, mes + 1, 0).getDate();
+      const hoje = new Date(); 
+      const diaHoje = hoje.getDate();
+      const mesHoje = hoje.getMonth();
+      const anoHoje = hoje.getFullYear();
+      hoje.setHours(0,0,0,0);
+      for(let i=0; i<primeiroDia; i++) cal.innerHTML += '<div class="dia vazio"></div>';
+      for(let dia=1; dia<=totalDias; dia++) {
+        const tarefasDia = filtrarTarefasDoDia(dia, mes, ano);
+        const kpi = calcularKpi(tarefasDia); const dataDiaAtual = new Date(ano, mes, dia);
+        let kpiHtml = '';
+        if(kpi !== null) { 
+          let cor = kpi >= 80 ? 'kpi-bom' : (kpi >= 50 ? 'kpi-medio' : 'kpi-ruim'); 
+          kpiHtml = `<div class="dia-kpi ${cor}"><span class="dia-kpi-label">KPI</span><span class="dia-kpi-valor">${kpi}%</span></div>`; 
+        }
+        let resumo = ''; let classeAdicional = '';
+        if (dia === diaHoje && mes === mesHoje && ano === anoHoje) {
+            classeAdicional += ' dia-hoje';
+        }
+        if(tarefasDia.length > 0) {
+          const contagem = { inic: 0, andam: 0, prazo: 0, atraso: 0, nreal: 0 };
+          tarefasDia.forEach(t => { 
+              let st = String(t.status).trim(); 
+              if(st === 'Realizada no Prazo') contagem.prazo++; 
+              else if(st === 'Realizada Atrasada' || st.includes('Erro')) contagem.atraso++; 
+              else if(st === 'Em Andamento') contagem.andam++; 
+              else if(st === 'Não Realizada') contagem.nreal++; 
+              else contagem.inic++; 
+          });
+          if (dataDiaAtual < hoje && (contagem.inic > 0 || contagem.andam > 0)) classeAdicional += ' dia-pendente-vencido';
+          else if (contagem.prazo === tarefasDia.length) classeAdicional += ' dia-perfeito';
+          resumo = `<div class="tarefa-resumo"><div style="font-weight:700; margin-bottom:4px; color:#111; font-size:0.8rem;">📌 Total: ${tarefasDia.length}</div><div class="status-lista"><div class="status-item" style="border-left: 3px solid #D1D5DB; opacity: ${contagem.inic > 0 ? '1' : '0.4'}"><span>⚪ A Iniciar</span> <strong>${contagem.inic}</strong></div><div class="status-item" style="border-left: 3px solid #3B82F6; opacity: ${contagem.andam > 0 ? '1' : '0.4'}"><span>⏳ Fazendo</span> <strong>${contagem.andam}</strong></div><div class="status-item" style="border-left: 3px solid #10B981; opacity: ${contagem.prazo > 0 ? '1' : '0.4'}"><span>✅ No Prazo</span> <strong>${contagem.prazo}</strong></div><div class="status-item" style="border-left: 3px solid #F59E0B; opacity: ${contagem.atraso > 0 ? '1' : '0.4'}"><span>⚠️ Atraso</span> <strong>${contagem.atraso}</strong></div><div class="status-item" style="border-left: 3px solid #EF4444; opacity: ${contagem.nreal > 0 ? '1' : '0.4'}"><span>❌ N. Realiz.</span> <strong>${contagem.nreal}</strong></div></div></div>`;
+        }
+        const div = document.createElement('div');
+        div.className = 'dia' + classeAdicional;
+        div.innerHTML = `<div class="dia-num">${dia}</div>${kpiHtml}${resumo}`;
+        div.onclick = () => abrirKanban(dia, mes, ano);
+        cal.appendChild(div);
+      }
+    }
+    function obterDataFiltro() {
+      if (!dataModalAberta || typeof dataModalAberta !== 'string') return new Date();
+      const pts = dataModalAberta.split('/');
+      if (pts.length !== 3) return new Date();
+      const dia = parseInt(pts[0], 10);
+      const mesUmA12 = parseInt(pts[1], 10);
+      const ano = parseInt(pts[2], 10);
+      if (Number.isNaN(dia) || Number.isNaN(mesUmA12) || Number.isNaN(ano)) return new Date();
+      return new Date(ano, mesUmA12 - 1, dia);
+    }
+    function abrirKanban(dia, mes, ano) {
+      dataModalAberta = String(dia).padStart(2,'0') + '/' + String(mes+1).padStart(2,'0') + '/' + ano;
+      document.getElementById('kanban-data-titulo').textContent = 'Tarefas de ' + dataModalAberta;
+      document.getElementById('f-data').value = dataModalAberta;
+      preencherSelectsFormularioTarefa('f-area', 'f-resp', 'f-executor');
+      const elRespNova = document.getElementById('f-resp');
+      if (checarAdmin()) {
+        document.getElementById('form-tarefa').style.display = 'grid';
+        document.getElementById('aviso-permissao').textContent = "Visão Gerencial Ativa. Como ADMIN, você configura o sistema, audita o quadro e gere a equipe, mas não possui atribuições operacionais.";
+        elRespNova.disabled = false;
+      } else if (checarGestor()) {
+        let val = usuarioLogado.trim();
+        let optExists = Array.from(elRespNova.options).some(o => o.value.toLowerCase() === val.toLowerCase());
+        if(!optExists) elRespNova.innerHTML += `<option value="${val}">${val}</option>`;
+        elRespNova.value = Array.from(elRespNova.options).find(o => o.value.toLowerCase() === val.toLowerCase()).value;
+        elRespNova.disabled = true; 
+        document.getElementById('form-tarefa').style.display = 'grid';
+        document.getElementById('aviso-permissao').textContent = "Como Gestor, você cria tarefas nas suas áreas e atribui executores.";
+      } else {
+        document.getElementById('form-tarefa').style.display = 'none';
+        document.getElementById('aviso-permissao').textContent = "Visualização ativa. Você só pode atualizar o status das suas próprias tarefas.";
+      }
+      document.getElementById('modal-kanban').classList.add('ativo');
+      renderizarKanban();
+    }
+    function fecharModalKanban() { document.getElementById('modal-kanban').classList.remove('ativo'); }
+    function renderizarKanban() {
+      const colunas = { 
+        "Não Iniciada": document.getElementById('col-nao-iniciada'), 
+        "Em Andamento": document.getElementById('col-em-andamento'), 
+        "Em Aprovação": document.getElementById('col-em-aprovacao'),
+        "Realizada no Prazo": document.getElementById('col-no-prazo'), 
+        "Realizada Atrasada": document.getElementById('col-atrasada'), 
+        "Não Realizada": document.getElementById('col-nao-realizada') 
+      };
+      for(let key in colunas) { 
+        colunas[key].innerHTML = ''; 
+        const idCount = key === 'Não Iniciada' ? 'n-inic' : key === 'Em Andamento' ? 'andamento' : key === 'Em Aprovação' ? 'aprovacao' : key === 'Realizada no Prazo' ? 'prazo' : key === 'Realizada Atrasada' ? 'atraso' : 'n-real';
+        document.getElementById(`count-${idCount}`).textContent = '0';
+      }
+      const mes = Number(document.getElementById('mes-select').value); 
+      const ano = Number(document.getElementById('ano-select').value); 
+      const dia = Number(dataModalAberta.split('/')[0]);
+      const tDia = filtrarTarefasDoDia(dia, mes, ano);
+      const kpi = calcularKpi(tDia); 
+      document.getElementById('kanban-kpi').textContent = kpi !== null ? `Execução: ${kpi}%` : 'Execução: N/A';
+      const contagem = { "Não Iniciada": 0, "Em Andamento": 0, "Em Aprovação": 0, "Realizada no Prazo": 0, "Realizada Atrasada": 0, "Não Realizada": 0 };
+      tDia.forEach(t => {
+        let st = t.status.trim(); 
+        if(!colunas[st]) st = "Não Iniciada"; 
+        contagem[st]++;
+        const uLog = String(usuarioLogado || '').trim();
+        const memK = resolverMembroLogado();
+        const nomeCanon = memK ? String(memK.nome || '').trim() : uLog;
+        const respT = String(t.responsavel || '').trim();
+        const exT = String(t.executor || '').trim();
+        const isResponsavel = checarAdmin() || respT === uLog || respT === nomeCanon || respT === 'Nenhum' || !respT;
+        const isExecutor = !!exT && (exT === uLog || exT === nomeCanon);
+        const espectador = !isResponsavel && !isExecutor;
+
+        const perfilKanban = String(perfilLogado || '').trim().toUpperCase();
+        const gestorLiderSemDono = (perfilKanban === 'GESTOR' || perfilKanban === 'LÍDER') && !isResponsavel;
+        let podeEditarDetalhes = isResponsavel;
+        let podeExcluir = isResponsavel;
+        if (gestorLiderSemDono) {
+          podeEditarDetalhes = false;
+          podeExcluir = false;
+        }
+        const ordemStatus = ["Não Iniciada","Em Andamento","Em Aprovação","Realizada no Prazo","Realizada Atrasada","Não Realizada"];
+        const executorApenas = isExecutor && !isResponsavel;
+        const optionsBaseExecutor = ["Não Iniciada","Em Andamento"];
+        const optionsDisponiveis = executorApenas ? Array.from(new Set([...optionsBaseExecutor, st])) : ordemStatus;
+        const options = optionsDisponiveis.map(s => {
+          const travarStatusFinal = (isExecutor && !isResponsavel && (s === 'Realizada no Prazo' || s === 'Realizada Atrasada')) ? 'disabled' : '';
+          return `<option value="${s}" ${travarStatusFinal} ${s===st?'selected':''}>${s}</option>`;
+        }).join('');
+        const corArea = getCorArea(t.area.trim());
+        let pessoaAlvo = equipeGlobal.find(p => p.nome === (t.executor || t.responsavel));
+        let numeroWhats = pessoaAlvo && pessoaAlvo.whatsapp ? String(pessoaAlvo.whatsapp).replace(/\D/g, '') : '';
+        if(numeroWhats.length === 10 || numeroWhats.length === 11) numeroWhats = '55' + numeroWhats;
+        let textoWhats = `Olá *${t.executor || t.responsavel}*, atualização no iKanban:\n\n*Tarefa:* ${t.tarefa}\n*Status:* ${t.status}\n*Prazo:* ${t.data} às ${t.hora}`;
+        let linkWhats = numeroWhats ? `https://wa.me/${numeroWhats}?text=${encodeURIComponent(textoWhats)}` : `https://wa.me/?text=${encodeURIComponent(textoWhats)}`;
+        let acoesHtml = `<div class="k-acoes">`;
+        acoesHtml += `<a href="${linkWhats}" target="_blank" class="k-btn-whats" title="Avisar no WhatsApp">💬</a>`;
+        if(podeEditarDetalhes) {
+          acoesHtml += `<button class="k-btn-icon" onclick="abrirEditarModal(event, '${t.id}')" title="Editar">✏️</button>`;
+          if(podeExcluir) acoesHtml += `<button class="k-btn-icon" onclick="excluirTarefa(event, '${t.id}')" title="Excluir">🗑️</button>`;
+        }
+        acoesHtml += `</div>`;
+        const selectHtml = `<select class="k-status-select" ${espectador ? 'disabled' : `onchange="atualizarStatusNaApi('${t.id}', this.value)"`}>${options}</select>`;
+        let workflowHtml = '';
+        if (st === 'Em Andamento' && (isExecutor || isResponsavel)) {
+          workflowHtml = `<div class="k-workflow-actions">
+            <button class="btn-outline !text-green-600 !border-green-600 !text-[9px] !px-2 !py-1" onclick="event.stopPropagation(); atualizarStatusNaApi('${t.id}', 'Em Aprovação')">✅ Concluir</button>
+          </div>`;
+        }
+        if (st === 'Em Aprovação' && isResponsavel) {
+          workflowHtml = `<div class="k-workflow-actions">
+            <button class="btn-outline !text-green-600 !border-green-600 !text-[9px] !px-2 !py-1" onclick="event.stopPropagation(); atualizarStatusNaApi('${t.id}', 'Realizada no Prazo')">👍 Aprovar</button>
+            <button class="btn-outline !text-red-600 !border-red-600 !text-[9px] !px-2 !py-1" onclick="event.stopPropagation(); atualizarStatusNaApi('${t.id}', 'Em Andamento')">👎 Recusar</button>
+          </div>`;
+        }
+        const card = document.createElement('div');
+        const podeArrastar = !espectador;
+        card.className = podeArrastar ? 'k-card' : 'k-card travado';
+        card.draggable = podeArrastar;
+        if(podeArrastar) card.ondragstart = (e) => { e.dataTransfer.setData('idTarefa', t.id); card.style.opacity = '0.4'; };
+        if(podeArrastar) card.ondragend = (e) => { card.style.opacity = '1'; };
+        card.innerHTML = `
+          <div class="k-area">
+            <span class="k-area-tag" style="background-color: ${corArea};">${t.area}</span> 
+            <span>${t.atividade}</span>
+          </div>
+          ${acoesHtml}
+          <div class="k-titulo">${t.tarefa}</div>
+          <div class="k-detalhe-item">👤 <b>Responsável:</b> ${t.responsavel}</div>
+          <div class="k-detalhe-item">🛠️ <b>Executor:</b> ${t.executor || 'N/A'}</div>
+          <div class="k-detalhe-item">⏰ <b>Hora:</b> ${t.hora}</div>
+          ${t.observacao ? `<div class="k-obs">${t.observacao}</div>` : ''}
+          ${workflowHtml}
+          ${selectHtml}
+        `;
+        colunas[st].appendChild(card);
+      });
+      document.getElementById('count-n-inic').textContent = contagem["Não Iniciada"]; 
+      document.getElementById('count-andamento').textContent = contagem["Em Andamento"]; 
+      document.getElementById('count-aprovacao').textContent = contagem["Em Aprovação"]; 
+      document.getElementById('count-prazo').textContent = contagem["Realizada no Prazo"]; 
+      document.getElementById('count-atraso').textContent = contagem["Realizada Atrasada"]; 
+      document.getElementById('count-n-real').textContent = contagem["Não Realizada"];
+    }
+    function allowDrop(ev) { 
+      ev.preventDefault(); 
+      const col = ev.target.closest('.kanban-col');
+      if(col) col.classList.add('drag-over');
+    }
+    function dragLeave(ev) {
+      const col = ev.target.closest('.kanban-col');
+      if(col) col.classList.remove('drag-over');
+    }
+    async function drop(ev) {
+      ev.preventDefault();
+      const col = ev.target.closest('.kanban-col');
+      if(col) col.classList.remove('drag-over');
+      const idTarefa = ev.dataTransfer.getData('idTarefa'); 
+      if(!idTarefa || !col) return;
+      const novoStatus = col.getAttribute('data-status');
+      loader.show();
+      await atualizarStatusNaApi(idTarefa, novoStatus);
+      loader.hide();
+    }
+    async function atualizarStatusNaApi(idTarefa, novoStatus) {
+      const t = tarefasGlobais.find(x => x.id === idTarefa);
+      if(!t || t.status === novoStatus) return;
+      const statusAntigo = t.status; t.status = novoStatus; atualizarTelasGlobais(); renderizarKanban();
+      try {
+        const res = await api('ATUALIZAR_STATUS', { idTarefa: idTarefa, status: novoStatus });
+        if(!res.sucesso) throw new Error(res.erro);
+        toast.show("Status atualizado com sucesso.");
+      } catch(e) { 
+        toast.show("Falha ao gravar. Revertendo."); 
+        t.status = statusAntigo; 
+        atualizarTelasGlobais(); renderizarKanban();
+      }
+    }
+    async function salvarNovaTarefa(event) {
+      event.preventDefault();
+      const btnSalvar = event.target.querySelector('button[type="submit"]');
+      const txtOriginal = btnSalvar ? btnSalvar.innerHTML : '';
+      if (btnSalvar) {
+        btnSalvar.disabled = true;
+        btnSalvar.innerHTML = '⏳ Criando...';
+      }
+      try {
+        if (!checarAdmin() && !checarGestor()) { toast.show("Sem permissão."); return; }
+        const nova = { 
+          area: document.getElementById('f-area').value, atividade: document.getElementById('f-atividade').value, 
+          tarefa: document.getElementById('f-tarefa').value, hora: document.getElementById('f-hora').value, 
+          responsavel: document.getElementById('f-resp').value, executor: document.getElementById('f-executor').value,
+          observacao: document.getElementById('f-obs').value, data: document.getElementById('f-data').value 
+        };
+        loader.show();
+        try {
+          const res = await api('NOVA_TAREFA', { novaTarefa: nova });
+          if(res.sucesso) {
+            nova.id = res.id; nova.status = "Não Iniciada"; tarefasGlobais.push(nova);
+            document.getElementById('form-tarefa').reset(); document.getElementById('f-data').value = dataModalAberta; 
+            atualizarTelasGlobais(); renderizarKanban();
+          } else { toast.show("Erro: " + res.erro); }
+        } catch(e) { toast.show("Erro de ligação."); } finally { loader.hide(); }
+      } finally {
+        if (btnSalvar) {
+          btnSalvar.disabled = false;
+          btnSalvar.innerHTML = txtOriginal;
+        }
+      }
+    }
+    function aplicarSomenteLeituraFormEdicaoTarefa(somenteLeitura) {
+      const form = document.getElementById('form-edicao-tarefa');
+      if (!form) return;
+      form.querySelectorAll('input, select, textarea').forEach(el => {
+        if (el.type === 'hidden') return;
+        if (somenteLeitura) {
+          if (el.tagName === 'SELECT' || (el.tagName === 'INPUT' && (el.type === 'time' || el.type === 'date' || el.type === 'datetime-local' || el.type === 'month' || el.type === 'week'))) {
+            el.disabled = true;
+            el.readOnly = false;
+          } else {
+            el.readOnly = true;
+            el.disabled = false;
+          }
+        } else {
+          el.disabled = false;
+          el.readOnly = false;
+        }
+      });
+    }
+    function abrirEditarModal(ev, idTarefa) {
+      ev.stopPropagation(); const t = tarefasGlobais.find(x => x.id === idTarefa); if(!t) return;
+      const perfilEd = String(perfilLogado || '').trim().toUpperCase();
+      if (!checarAdmin() && perfilEd !== 'GESTOR' && perfilEd !== 'LÍDER') {
+        toast.show("Sem permissão."); return;
+      }
+      aplicarSomenteLeituraFormEdicaoTarefa(false);
+      preencherSelectsFormularioTarefa('e-area', 'e-resp', 'e-executor');
+      const elAreaE = document.getElementById('e-area');
+      const areaT = String(t.area || '').trim();
+      if (areaT && !Array.from(elAreaE.options).some(o => o.value === areaT)) {
+        elAreaE.insertAdjacentHTML('beforeend', `<option value="${areaT.replace(/"/g, '&quot;')}">${areaT.replace(/</g, '')}</option>`);
+      }
+      document.getElementById('e-id').value = t.id; document.getElementById('e-data').value = t.data; 
+      document.getElementById('e-area').value = areaT;
+      atualizarAtividadesEExecutores('e-area', 'e-atividade', 'e-executor');
+      const garantirOpcaoEmSelect = (id, valor) => {
+        const v = String(valor || '').trim();
+        if (!v) return;
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (!Array.from(el.options).some(o => o.value === v)) {
+          el.insertAdjacentHTML('beforeend', `<option value="${v.replace(/"/g, '&quot;')}">${v.replace(/</g, '')}</option>`);
+        }
+      };
+      garantirOpcaoEmSelect('e-resp', t.responsavel);
+      garantirOpcaoEmSelect('e-executor', t.executor);
+      document.getElementById('e-atividade').value = t.atividade; document.getElementById('e-tarefa').value = t.tarefa; 
+      document.getElementById('e-hora').value = t.hora; document.getElementById('e-resp').value = t.responsavel; 
+      document.getElementById('e-executor').value = t.executor || ''; document.getElementById('e-obs').value = t.observacao;
+      
+      const isAdmin = checarAdmin();
+      const isGestor = checarGestor();
+      const elResp = document.getElementById('e-resp');
+      const elArea = document.getElementById('e-area');
+      const salvarBtn = document.getElementById('e-btn-salvar');
+      const rResp = String(t.responsavel || '').trim();
+      const uL = String(usuarioLogado || '').trim();
+      const memEd = resolverMembroLogado();
+      const meuNome = memEd ? String(memEd.nome || '').trim() : uL;
+      const naoEUProDonoSalvar = !checarAdmin() && rResp && rResp !== 'Nenhum' && rResp !== uL && rResp !== meuNome;
+      if (salvarBtn) salvarBtn.disabled = false;
+
+      if (isAdmin) { 
+          elResp.disabled = false; elArea.disabled = false; 
+      } else if (isGestor) { 
+          elResp.disabled = true; elArea.disabled = false; 
+      }
+      if (perfilEd === 'LÍDER') elArea.disabled = true;
+
+      if (salvarBtn) {
+        salvarBtn.disabled = naoEUProDonoSalvar;
+      }
+
+      atualizarResponsavelAutomatico(document.getElementById('e-executor').value, 'e');
+
+      if (salvarBtn && salvarBtn.disabled) {
+        aplicarSomenteLeituraFormEdicaoTarefa(true);
+      }
+
+      document.getElementById('modal-editar').classList.add('ativo');
+    }
+    function fecharModalEditar() {
+      aplicarSomenteLeituraFormEdicaoTarefa(false);
+      const salvarBtn = document.getElementById('e-btn-salvar');
+      if (salvarBtn) salvarBtn.disabled = false;
+      document.getElementById('modal-editar').classList.remove('ativo');
+    }
+    async function salvarEdicaoTarefa(event) {
+      event.preventDefault();
+      const salvarBtn = document.getElementById('e-btn-salvar');
+      if (salvarBtn && salvarBtn.disabled) {
+        toast.show("Salvar indisponível: apenas o Responsável da tarefa (ou Admin) pode alterar este registo.");
+        return;
+      }
+      const txtOrigSalvar = salvarBtn ? salvarBtn.innerHTML : '';
+      if (salvarBtn) {
+        salvarBtn.disabled = true;
+        salvarBtn.innerHTML = '⏳ Processando...';
+      }
+      const elRespE = document.getElementById('e-resp');
+      const elExecE = document.getElementById('e-executor');
+      const dr = elRespE ? elRespE.disabled : false;
+      const de = elExecE ? elExecE.disabled : false;
+      if (elRespE) elRespE.disabled = false;
+      if (elExecE) elExecE.disabled = false;
+      const editada = { 
+        id: document.getElementById('e-id').value, data: document.getElementById('e-data').value, 
+        area: document.getElementById('e-area').value, atividade: document.getElementById('e-atividade').value, 
+        tarefa: document.getElementById('e-tarefa').value, hora: document.getElementById('e-hora').value, 
+        responsavel: elRespE ? elRespE.value : '', executor: elExecE ? elExecE.value : '',
+        observacao: document.getElementById('e-obs').value 
+      };
+      if (elRespE) elRespE.disabled = dr;
+      if (elExecE) elExecE.disabled = de;
+      loader.show();
+      try {
+        const res = await api('EDITAR_TAREFA', { tarefaEditada: editada });
+        if(res.sucesso) {
+          const index = tarefasGlobais.findIndex(x => x.id === editada.id);
+          if(index > -1) { editada.status = tarefasGlobais[index].status; tarefasGlobais[index] = editada; }
+          fecharModalEditar(); atualizarTelasGlobais(); renderizarKanban();
+        } else { toast.show("Erro: " + res.erro); }
+      } catch(e) { toast.show("Erro de ligação."); } finally {
+        loader.hide();
+        if (salvarBtn) {
+          salvarBtn.disabled = false;
+          salvarBtn.innerHTML = txtOrigSalvar;
+        }
+      }
+    }
+    async function excluirTarefa(ev, idTarefa) {
+      ev.stopPropagation(); if(!confirm("Excluir tarefa permanentemente?")) return;
+      loader.show();
+      try {
+        const res = await api('EXCLUIR_TAREFA', { idTarefa: idTarefa });
+        if(res.sucesso) {
+          toast.show("Tarefa excluída.");
+          await carregarDados();
+          const d = obterDataFiltro();
+          abrirKanban(d.getDate(), d.getMonth(), d.getFullYear());
+        } 
+        else { toast.show("Erro: " + res.erro); }
+      } catch(e) { toast.show("Erro de ligação."); } finally { loader.hide(); }
+    }
+    function preencherSelectsFormularioTarefa(idArea, idResp, idExec) {
+        const elArea = document.getElementById(idArea);
+        const elResp = document.getElementById(idResp);
+        const elExec = document.getElementById(idExec);
+        const normalizarLista = (txt) => String(txt || '').split(',').map(s => s.trim()).filter(Boolean);
+        const papel = String(perfilLogado || '').trim().toUpperCase();
+        const areasU = normalizarLista(usuarioAreas).map(a => a.toLowerCase());
+
+        let areasPermitidas = areasConfigGlobal.slice();
+        if (papel === 'GESTOR' || papel === 'LÍDER' || papel === 'OPERADOR') {
+            if (!areasU.includes('todas')) {
+                areasPermitidas = areasConfigGlobal.filter(a => areasU.includes(String(a).toLowerCase()));
+            }
+        }
+
+        const equipeAtivaNaoAdmin = equipeGlobal.filter(e => e.status === 'Ativo' && String(e.papel || '').trim().toUpperCase() !== 'ADMIN');
+
+        const membrosPermitidosPorArea = (areasPermitidasLocal) => {
+            const areasLower = areasPermitidasLocal.map(a => String(a).toLowerCase());
+            return equipeAtivaNaoAdmin.filter(e => normalizarLista(e.areas).some(a => areasLower.includes(String(a).toLowerCase())));
+        };
+
+        elArea.innerHTML = areasPermitidas.map(a => `<option value="${a}">${a}</option>`).join('');
+
+        let membrosPermitidos = equipeAtivaNaoAdmin;
+        if (papel === 'GESTOR' || papel === 'LÍDER') {
+            membrosPermitidos = membrosPermitidosPorArea(areasPermitidas);
+            if (papel === 'LÍDER') {
+                const areaUnica = areasPermitidas[0] || '';
+                membrosPermitidos = membrosPermitidos.filter(e => {
+                    const p = String(e.papel || '').trim().toUpperCase();
+                    if (p !== 'OPERADOR' && p !== 'LÍDER') return false;
+                    return normalizarLista(e.areas).some(a => String(a).toLowerCase() === String(areaUnica).toLowerCase());
+                });
+            }
+        } else if (papel === 'OPERADOR') {
+            membrosPermitidos = equipeAtivaNaoAdmin.filter(e => String(e.nome || '').trim().toLowerCase() === String(usuarioLogado || '').trim().toLowerCase());
+        }
+
+        elResp.innerHTML = membrosPermitidos.map(e => `<option value="${e.nome}">${e.nome}</option>`).join('');
+
+        let executoresValidos = equipeGlobal.filter(e => e.status === 'Ativo');
+
+        if (!checarAdmin()) {
+            const logadoInfo = resolverMembroLogado() || equipeGlobal.find(e => e.nome === usuarioLogado) || { areas: '' };
+            const minhasAreas = String(logadoInfo.areas || '').split(',').map(a => a.trim()).filter(Boolean);
+            const minhasAreasLower = minhasAreas.map(a => a.toLowerCase());
+            const nomeEu = String(logadoInfo.nome || '').trim();
+            const uTok = String(usuarioLogado || '').trim();
+
+            executoresValidos = executoresValidos.filter(m => {
+                const p = String(m.papel || '').trim();
+                const pU = p.toUpperCase();
+                const n = String(m.nome || '').trim();
+                if (pU === 'ADMIN' || pU === 'GESTOR' || n === nomeEu || n === uTok) return true;
+
+                const sup = String(m.superior || '').trim();
+                if (sup === nomeEu || sup === uTok) return true;
+
+                const areasDoMembro = String(m.areas || '').split(',').map(a => a.trim()).filter(Boolean);
+                const temIntersecao = areasDoMembro.some(a => minhasAreasLower.includes(String(a).trim().toLowerCase()));
+
+                if ((p === 'LÍDER' || p === 'OPERADOR' || p === 'USER') && temIntersecao) {
+                    return true;
+                }
+
+                return false;
+            });
+        }
+
+        elExec.innerHTML = executoresValidos.map(e => `<option value="${e.nome}">${e.nome} (${e.papel})</option>`).join('');
+
+        if (papel === 'LÍDER') elArea.disabled = true;
+        if (papel === 'OPERADOR') { elArea.disabled = true; elResp.disabled = true; elExec.disabled = true; }
+
+        atualizarAtividadesEExecutores(idArea, idArea.replace('area', 'atividade'), idExec);
+        const px = idExec.indexOf('f-') === 0 ? 'f' : 'e';
+        const elEx = document.getElementById(px + '-executor');
+        if (elEx) atualizarResponsavelAutomatico(elEx.value, px);
+    }
+    function atualizarResponsavelAutomatico(nomeExecutor, prefix) {
+        const perfilU = String(perfilLogado || '').trim().toUpperCase();
+        if (perfilU === 'OPERADOR' || perfilU === 'USER') return;
+        const p = String(prefix || 'e');
+        const selectResp = document.getElementById(p === 'f' ? 'f-resp' : 'e-resp');
+        if (!selectResp) return;
+        const nome = String(nomeExecutor || '').trim();
+        if (!nome) {
+            if (perfilU === 'GESTOR') selectResp.disabled = true;
+            else selectResp.disabled = false;
+            return;
+        }
+        const executor = equipeGlobal.find(e => String(e.nome || '').trim() === nome);
+        if (executor && String(executor.superior || '').trim()) {
+            const sup = String(executor.superior).trim();
+            if (!Array.from(selectResp.options).some(o => o.value === sup)) {
+                selectResp.insertAdjacentHTML('beforeend', `<option value="${sup.replace(/"/g, '&quot;')}">${sup.replace(/</g, '')}</option>`);
+            }
+            selectResp.value = sup;
+            selectResp.disabled = true;
+        } else {
+            if (perfilU === 'GESTOR') selectResp.disabled = true;
+            else selectResp.disabled = false;
+        }
+    }
+    function atualizarAtividadesEExecutores(idArea, idAtiv, idExec) {
+        const areaSel = document.getElementById(idArea).value;
+        const elAtiv = document.getElementById(idAtiv);
+        elAtiv.innerHTML = ativConfigGlobal.map(a => `<option value="${a}">${a}</option>`).join('');
+    }
+    function checarAdmin() { return perfilLogado.trim().toUpperCase() === 'ADMIN'; } 
+    function checarGestor() { return perfilLogado && (perfilLogado.trim().toUpperCase() === 'GESTOR' || checarAdmin()); } 
+    function areaPertenceAoUsuario(area, areasU) {
+        const arr = areasU.split(',').map(s => s.trim().toLowerCase());
+        return arr.includes(area.toLowerCase()) || arr.includes('todas');
+    }
+    function getCorArea(area) {
+        const idx = areasConfigGlobal.indexOf(area);
+        return paletaCores[idx % paletaCores.length] || '#333';
+    }
+    function toggleCalendario() {
+        const box = document.getElementById('calendario-corpo');
+        const boxCard = document.getElementById('box-calendario');
+        const btn = document.getElementById('btn-toggle-cal');
+        if (box.style.display === 'none') {
+            box.style.display = 'block';
+            btn.innerText = '👁️ Ocultar';
+            if (boxCard) boxCard.classList.remove('calendario-oculto');
+        } else {
+            box.style.display = 'none';
+            btn.innerText = '👁️ Mostrar';
+            if (boxCard) boxCard.classList.add('calendario-oculto');
+        }
+    }
+    function calcularKpiPeriodo() {
+        const d1 = document.getElementById('kpi-data-inicio').value;
+        const d2 = document.getElementById('kpi-data-fim').value;
+        if(!d1 || !d2) return;
+        const inicio = new Date(d1); const fim = new Date(d2);
+        const base = obterTarefasJurisdicao();
+        const tarefasPeriodo = base.filter(t => {
+            const pts = t.data.split('/');
+            const dt = new Date(pts[2], pts[1]-1, pts[0]);
+            return dt >= inicio && dt <= fim;
+        });
+        const kpi = calcularKpi(tarefasPeriodo);
+        document.getElementById('kpi-periodo-geral').innerText = kpi !== null ? kpi + '%' : '--';
+    }
+    function alterarFiltroData() { 
+      renderizarCalendario(); 
+      atualizarKpisEAnalises();
+    }
+    function popularSelectSuperior() {
+        const nomeEditando = document.getElementById('m-nome-original').value.trim();
+        const pSup = (p) => String(p || '').trim().toUpperCase();
+        const superiores = equipeGlobal.filter(m => m.status === 'Ativo' && (pSup(m.papel) === 'ADMIN' || pSup(m.papel) === 'GESTOR' || pSup(m.papel) === 'LÍDER') && (!nomeEditando || m.nome !== nomeEditando));
+        const selSup = document.getElementById('m-superior');
+        const valAtual = selSup ? selSup.value : '';
+        if (!selSup) return;
+        selSup.innerHTML = '<option value="">Nenhum (Direto)</option>' + superiores.map(s => `<option value="${s.nome}">${s.nome} (${s.papel})</option>`).join('');
+        if (valAtual && Array.from(selSup.options).some(o => o.value === valAtual)) selSup.value = valAtual;
+    }
+    function carregarEquipeUI() {
+        const lista = document.getElementById('lista-equipe-ui');
+        const normalizarLista = (txt) => String(txt || '').split(',').map(s => s.trim()).filter(Boolean);
+        const papel = String(perfilLogado || '').trim().toUpperCase();
+        const areasU = normalizarLista(usuarioAreas).map(a => a.toLowerCase());
+        const nomeU = String(usuarioLogado || '').trim().toLowerCase();
+
+        let equipeVisivel = equipeGlobal.slice();
+        if (papel === 'ADMIN') {
+            equipeVisivel = equipeGlobal.slice();
+        } else if (papel === 'GESTOR') {
+            equipeVisivel = equipeGlobal.filter(m => {
+                const p = String(m.papel || '').trim().toUpperCase();
+                if (p === 'ADMIN') return false;
+                const areasM = normalizarLista(m.areas).map(a => a.toLowerCase());
+                if (areasU.includes('todas')) return true;
+                return areasM.some(a => areasU.includes(a));
+            });
+        } else if (papel === 'LÍDER') {
+            const areaUnica = normalizarLista(usuarioAreas).find(a => a.toLowerCase() !== 'todas') || normalizarLista(usuarioAreas)[0] || '';
+            equipeVisivel = equipeGlobal.filter(m => {
+                const p = String(m.papel || '').trim().toUpperCase();
+                if (p !== 'OPERADOR' && p !== 'LÍDER') return false;
+                return normalizarLista(m.areas).some(a => String(a).toLowerCase() === String(areaUnica).toLowerCase());
+            });
+        } else {
+            // OPERADOR
+            equipeVisivel = equipeGlobal.filter(m => String(m.nome || '').trim().toLowerCase() === nomeU);
+        }
+
+        lista.innerHTML = equipeVisivel.map(m => `
+            <div class="list-item">
+                <div class="list-item-info">
+                    <strong>${m.nome}</strong>
+                    <span>${m.papel} | ${m.status}</span>
+                    ${m.superior ? `<div class="text-[10px] text-gray-500 mt-1 flex items-center gap-1">👤 Sup: ${String(m.superior).replace(/</g, '')}</div>` : ''}
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="prepararEdicaoMembro('${m.nome}')" class="k-btn-icon">✏️</button>
+                    <button onclick="excluirMembro('${m.nome}')" class="k-btn-icon">🗑️</button>
+                </div>
+            </div>
+        `).join('') || '<p class="text-xs text-gray-500 text-center py-4">Nenhum membro cadastrado.</p>';
+        const papelSel = document.getElementById('m-papel');
+        papelSel.innerHTML = '<option value="OPERADOR">OPERADOR (Acesso por Token / Executor)</option><option value="LÍDER">LÍDER (Gestão de 1 Área / Acesso por Token)</option><option value="GESTOR">GESTOR (Gestão Multi-Áreas / HUB)</option><option value="ADMIN">ADMIN (Configurações / HUB)</option>';
+        popularSelectSuperior();
+        const containerAreas = document.getElementById('container-areas');
+        containerAreas.innerHTML = areasConfigGlobal.map(a => `
+            <label class="flex items-center gap-1">
+                <input type="checkbox" name="m-areas" value="${a}" onchange="const p = document.getElementById('m-papel').value; if((p === 'LÍDER' || p === 'OPERADOR' || p === 'USER') && this.checked) { Array.from(document.querySelectorAll('input[name=\\'m-areas\\']')).forEach(cb => { if(cb !== this) cb.checked = false; }) }"> ${a}
+            </label>
+        `).join('');
+
+        // Contador de licenças (total cadastrado vs limite)
+        const elCont = document.getElementById('contador-licencas');
+        if (elCont) {
+            elCont.textContent = `Licenças: ${equipeGlobal.length}/${limiteEquipeGlobal}`;
+            const atingiu = equipeGlobal.length >= limiteEquipeGlobal;
+            elCont.className = `text-xs font-bold px-2 py-1 rounded ${atingiu ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`;
+        }
+        ajustarCamposEquipe();
+    }
+    async function salvarMembroEquipe(e) {
+        e.preventDefault();
+        const btnSalvar = document.querySelector('#form-nova-equipe button[type="submit"]');
+        const txtOriginal = btnSalvar ? btnSalvar.innerHTML : '';
+        if (btnSalvar) {
+            btnSalvar.disabled = true;
+            btnSalvar.innerHTML = '⏳ Processando...';
+        }
+        try {
+            if (document.getElementById('m-acao').value === 'novo' && equipeGlobal.length >= limiteEquipeGlobal) {
+                toast.show(`❌ Limite de licenças atingido (${limiteEquipeGlobal} utilizadores). Contate o HUB para upgrade.`);
+                return;
+            }
+            const nomeDigitado = document.getElementById('m-nome').value.trim();
+            const acao = document.getElementById('m-acao').value;
+            const nomeOriginal = document.getElementById('m-nome-original').value;
+
+            if (acao === 'novo') {
+                if (equipeGlobal.some(m => m.nome.toLowerCase() === nomeDigitado.toLowerCase())) {
+                    toast.show("Erro: Já existe um membro com este nome!"); return;
+                }
+            } else {
+                if (equipeGlobal.some(m => m.nome.toLowerCase() === nomeDigitado.toLowerCase() && m.nome.toLowerCase() !== nomeOriginal.toLowerCase())) {
+                    toast.show("Erro: Já existe outro membro com este nome!"); return;
+                }
+            }
+
+            const papel = document.getElementById('m-papel').value;
+            let loginFinal = document.getElementById('m-login').value;
+            let senhaFinal = document.getElementById('m-senha').value;
+
+            if (papel !== 'ADMIN' && papel !== 'GESTOR') {
+                loginFinal = document.getElementById('m-token').value.toUpperCase();
+                senhaFinal = "";
+            }
+
+            const areas = Array.from(document.querySelectorAll('input[name="m-areas"]:checked')).map(i => i.value).join(', ');
+            if ((papel === 'LÍDER' || papel === 'OPERADOR' || papel === 'USER') && areas.split(',').length > 1) {
+                toast.show(`O perfil ${papel} só pode atuar em 1 Área. Desmarque as demais.`);
+                return;
+            }
+            const dados = {
+                nome: nomeDigitado, papel: papel, areas: areas,
+                whatsapp: document.getElementById('m-whatsapp').value,
+                status: document.getElementById('m-status').value,
+                superior: document.getElementById('m-superior').value,
+                login: loginFinal, senha: senhaFinal
+            };
+
+            loader.show();
+            const res = await api('SALVAR_MEMBRO', { dados, acao, nomeOriginal });
+            if(res.sucesso) {
+                toast.show("Membro salvo com sucesso!");
+                await carregarDados();
+                carregarEquipeUI();
+                cancelarEdicaoEquipe();
+            } else {
+                toast.show("Erro: " + res.erro);
+            }
+        } finally {
+            loader.hide();
+            if (btnSalvar) {
+                btnSalvar.disabled = false;
+                btnSalvar.innerHTML = txtOriginal;
+            }
+        }
+    }
+    function prepararEdicaoMembro(nome) {
+        const m = equipeGlobal.find(x => x.nome === nome);
+        if(!m) return;
+        document.getElementById('m-acao').value = 'editar';
+        document.getElementById('m-nome-original').value = m.nome;
+        popularSelectSuperior();
+        document.getElementById('m-nome').value = m.nome;
+        document.getElementById('m-papel').value = m.papel;
+        document.getElementById('m-whatsapp').value = m.whatsapp;
+        document.getElementById('m-status').value = m.status;
+        document.getElementById('m-superior').value = m.superior || '';
+        document.getElementById('m-login').value = m.login || '';
+        document.getElementById('m-senha').value = m.senha || '';
+        document.getElementById('m-token').value = m.login || '';
+        const areasArr = String(m.areas || '').split(',').map(s => s.trim()).filter(Boolean);
+        document.querySelectorAll('input[name="m-areas"]').forEach(i => i.checked = areasArr.includes(i.value));
+        document.getElementById('m-titulo-form').innerText = "Editar Membro";
+        document.getElementById('m-btn-salvar').innerText = "Salvar Alterações";
+        document.getElementById('m-btn-cancelar').style.display = 'block';
+        ajustarCamposEquipe();
+    }
+    function cancelarEdicaoEquipe() {
+        document.getElementById('form-nova-equipe').reset();
+        document.getElementById('m-acao').value = 'novo';
+        document.getElementById('m-titulo-form').innerText = "Novo Membro";
+        document.getElementById('m-btn-salvar').innerText = "+ Cadastrar";
+        document.getElementById('m-btn-cancelar').style.display = 'none';
+        ajustarCamposEquipe();
+    }
+    function ajustarCamposEquipe() {
+        const sel = document.getElementById('m-papel');
+        const acao = document.getElementById('m-acao').value;
+        const papel = sel ? sel.value : '';
+        const boxAdmin = document.getElementById('box-credenciais-admin');
+        const boxToken = document.getElementById('box-credenciais-token');
+        const boxAvisoHub = document.getElementById('box-aviso-hub');
+
+        if (sel) {
+            Array.from(sel.options).forEach(opt => {
+                if (acao === 'novo' && (opt.value === 'ADMIN' || opt.value === 'GESTOR')) {
+                    opt.disabled = true;
+                    opt.style.display = 'none';
+                    if (papel === 'ADMIN' || papel === 'GESTOR') sel.value = 'OPERADOR';
+                } else {
+                    opt.disabled = false;
+                    opt.style.display = 'block';
+                }
+            });
+        }
+
+        const papelAtual = sel ? sel.value : '';
+
+        if (papelAtual === 'ADMIN' || papelAtual === 'GESTOR') {
+            boxAdmin.style.display = 'none';
+            boxToken.style.display = 'none';
+            if (boxAvisoHub) boxAvisoHub.style.display = 'block';
+        } else {
+            boxAdmin.style.display = 'none';
+            boxToken.style.display = 'block';
+            if (boxAvisoHub) boxAvisoHub.style.display = 'none';
+            if (!document.getElementById('m-token').value) {
+                document.getElementById('m-token').value = Math.random().toString(36).substring(2, 7).toUpperCase();
+            }
+        }
+    }
+    async function excluirMembro(nome) {
+        if(!confirm(`Excluir ${nome} permanentemente?`)) return;
+        loader.show();
+        const res = await api('EXCLUIR_MEMBRO', { nome });
+        if(res.sucesso) {
+            toast.show("Membro excluído!");
+            carregarDados();
+        } else {
+            toast.show("Erro: " + res.erro);
+        }
+        loader.hide();
+    }
+    function carregarParametrosUI() {
+        const listaAreas = document.getElementById('lista-areas-ui');
+        listaAreas.innerHTML = areasConfigGlobal.map(a => `
+            <div class="list-item">
+                <span>${a}</span>
+                <button onclick="excluirParametro('Área', '${a}')" class="k-btn-icon">🗑️</button>
+            </div>
+        `).join('');
+        const listaAtiv = document.getElementById('lista-ativ-ui');
+        listaAtiv.innerHTML = ativConfigGlobal.map(a => `
+            <div class="list-item">
+                <span>${a}</span>
+                <button onclick="excluirParametro('Atividade', '${a}')" class="k-btn-icon">🗑️</button>
+            </div>
+        `).join('');
+    }
+    async function salvarParametro(tipo, inputId) {
+        const nome = document.getElementById(inputId).value.trim();
+        if(!nome) return;
+        loader.show();
+        const res = await api('SALVAR_PARAMETRO', { tipo, nome });
+        if(res.sucesso) {
+            toast.show(`${tipo} salva!`);
+            document.getElementById(inputId).value = '';
+            carregarDados();
+            setTimeout(carregarParametrosUI, 1000);
+        } else {
+            toast.show("Erro: " + res.erro);
+        }
+        loader.hide();
+    }
+    async function excluirParametro(tipo, nome) {
+        if(!confirm(`Excluir ${tipo} "${nome}"?`)) return;
+        loader.show();
+        const res = await api('EXCLUIR_PARAMETRO', { tipo, nome });
+        if(res.sucesso) {
+            toast.show("Excluído!");
+            carregarDados();
+            setTimeout(carregarParametrosUI, 1000);
+        } else {
+            toast.show("Erro: " + res.erro);
+        }
+        loader.hide();
+    }
+    function abrirModalEquipe() { document.getElementById('modal-equipe').classList.add('ativo'); carregarEquipeUI(); }
+    function fecharModalEquipe() { document.getElementById('modal-equipe').classList.remove('ativo'); }
+    function abrirModalParametros() { document.getElementById('modal-parametros').classList.add('ativo'); carregarParametrosUI(); }
+    function fecharModalParametros() { document.getElementById('modal-parametros').classList.remove('ativo'); }
+  </script>
+</body>
+</html>
